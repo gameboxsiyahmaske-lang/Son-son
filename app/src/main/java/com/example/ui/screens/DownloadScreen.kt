@@ -55,7 +55,7 @@ import com.example.ui.components.RaksPrimaryButton
 import com.example.ui.components.RaksSecondaryButton
 import com.example.ui.components.RaksTopHeader
 import com.example.ui.theme.RaksDesign
-import com.example.util.ApkShareHelper
+import com.example.util.AppShareHelper
 import com.example.util.QrCodeGenerator
 import com.example.util.WebAppUpdateInfo
 
@@ -374,15 +374,16 @@ fun DownloadScreen(
                 testTag = "btn_open_web_app"
             )
 
-            // 1. Direct Real APK File Sharing (Works offline/immediately without hosting)
+            // 1. Share Download Link (WhatsApp, SMS, etc.)
             RaksPrimaryButton(
-                text = "APK Dosyasını Doğrudan Paylaş (WhatsApp / Bluetooth)",
+                text = "İndirme Bağlantısını Paylaş (WhatsApp / SMS)",
                 onClick = {
-                    ApkShareHelper.shareInstalledApk(context).onFailure { error ->
-                        onShowMessage(error.localizedMessage ?: "APK dosyası paylaşılamadı.")
+                    val target = apkUrl.ifBlank { pageUrl }
+                    AppShareHelper.shareDownloadLink(context, target).onFailure { error ->
+                        onShowMessage(error.localizedMessage ?: "Bağlantı paylaşılamadı.")
                     }
                 },
-                testTag = "btn_share_apk_file"
+                testTag = "btn_share_download_link"
             )
 
             // 2. Android APK Web Link Button

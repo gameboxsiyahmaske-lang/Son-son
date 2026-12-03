@@ -6,11 +6,9 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.content.FileProvider
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
-import java.io.File
 
 object QrCodeGenerator {
     fun generateQrBitmap(content: String, sizePx: Int = 512): ImageBitmap? {
@@ -45,34 +43,18 @@ object QrCodeGenerator {
     }
 }
 
-object ApkShareHelper {
-    fun shareInstalledApk(context: Context): Result<Unit> {
+object AppShareHelper {
+    fun shareDownloadLink(context: Context, downloadUrl: String): Result<Unit> {
         return try {
-            val appInfo = context.packageManager.getApplicationInfo(context.packageName, 0)
-            val sourceApk = File(appInfo.sourceDir)
-            if (!sourceApk.exists()) {
-                return Result.failure(IllegalStateException("Kurulu APK dosyası bulunamadı."))
-            }
-            val shareDir = File(context.cacheDir, "apk_share").apply { mkdirs() }
-            val destApk = File(shareDir, "RaksBerber.apk")
-            sourceApk.copyTo(destApk, overwrite = true)
-
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                destApk
-            )
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "application/vnd.android.package-archive"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Raks Berber Android Uygulaması (APK)")
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Raks Berber Randevu Uygulaması")
                 putExtra(
                     Intent.EXTRA_TEXT,
-                    "Raks Berber randevu uygulamasını kurmak için ekteki RaksBerber.apk dosyasına dokunun."
+                    "Raks Berber randevu uygulamasını indirmek veya web üzerinden hemen randevu almak için tıklayın:\n$downloadUrl"
                 )
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            val chooser = Intent.createChooser(shareIntent, "Raks Berber APK Paylaş")
+            val chooser = Intent.createChooser(shareIntent, "Raks Berber Paylaş")
             chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(chooser)
             Result.success(Unit)
