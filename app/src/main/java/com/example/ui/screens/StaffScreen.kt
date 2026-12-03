@@ -853,6 +853,48 @@ fun StaffScreen(
                             },
                             testTag = "save_download_links_button"
                         )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            RaksSecondaryButton(
+                                text = "🧪 Test Güncellemesi (v99)",
+                                onClick = {
+                                    onUpdateDownloadLinks(
+                                        downloadPageUrlInput,
+                                        apkDownloadUrlInput,
+                                        iosDownloadUrlInput,
+                                        99L,
+                                        "9.9-test",
+                                        "🧪 Test güncellemesi başarılı! Otomatik APK güncelleme penceresi çalışıyor."
+                                    )
+                                },
+                                borderColor = palette.accentBright,
+                                textColor = palette.accentBright,
+                                modifier = Modifier.weight(1f),
+                                testTag = "trigger_test_update_button"
+                            )
+                            RaksSecondaryButton(
+                                text = "Normal Sürüme Dön",
+                                onClick = {
+                                    onUpdateDownloadLinks(
+                                        downloadPageUrlInput,
+                                        apkDownloadUrlInput,
+                                        iosDownloadUrlInput,
+                                        BuildConfig.VERSION_CODE.toLong(),
+                                        BuildConfig.VERSION_NAME,
+                                        "Doğrudan APK indirme ve tam canlı senkronizasyon."
+                                    )
+                                },
+                                borderColor = palette.border,
+                                textColor = palette.textSecondary,
+                                modifier = Modifier.weight(1f),
+                                testTag = "reset_test_update_button"
+                            )
+                        }
                     }
                 }
 

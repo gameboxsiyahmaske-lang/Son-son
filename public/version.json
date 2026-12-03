@@ -1,8 +1,8 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2",
+  "versionCode": 4,
+  "versionName": "1.3",
   "apkUrl": "https://son-son.raksberber.workers.dev/raks-berber.apk",
   "webAppUrl": "https://son-son.raksberber.workers.dev",
-  "releaseNotes": "Doğrudan APK indirme (GitHub yönlendirmesi olmadan), Web App üzerinden otomatik sürüm kontrolü ve Web App ile tam çift yönlü canlı senkronizasyon.",
+  "releaseNotes": "Yeni sürüm (v1.3) hazır: Doğrudan APK indirme, Web App üzerinden otomatik sürüm kontrolü ve tek tıkla güncelleme testi eklendi.",
   "updatedAt": "2026-12-03"
 }

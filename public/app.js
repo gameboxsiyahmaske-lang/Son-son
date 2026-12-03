@@ -46,8 +46,8 @@ const FIRESTORE_DB_ID = "ai-studio-android-sonkontr-cfdf16f6-c95b-486d-91a0-d18f
 const SHOP_ID = "raks_main";
 const DEFAULT_ADMINS = ["gameboxsiyahmaske@gmail.com", "sinasitokerr.is@gmail.com"];
 const DEFAULT_APK_URL = "https://son-son.raksberber.workers.dev/raks-berber.apk";
-const WEB_APP_VERSION_CODE = 3;
-const WEB_APP_VERSION_NAME = "1.2";
+const WEB_APP_VERSION_CODE = 4;
+const WEB_APP_VERSION_NAME = "1.3";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -1758,11 +1758,20 @@ function renderAdminSettings() {
     </div>
 
     <div class="raks-card">
-      <h3 style="color:var(--gold-bright); font-size:16px; margin-bottom:10px;">Web, APK & iOS Linkleri</h3>
+      <h3 style="color:var(--gold-bright); font-size:16px; margin-bottom:10px;">Web, APK & Sürüm Güncelleme Yönetimi</h3>
       <div class="form-group"><label>Web App Sayfa Linki</label><input id="set-dl-page" class="form-control" value="${esc(s.downloadPageUrl || "https://son-son.raksberber.workers.dev")}" /></div>
       <div class="form-group"><label>Android APK Linki</label><input id="set-dl-apk" class="form-control" value="${esc(s.apkDownloadUrl || DEFAULT_APK_URL)}" /></div>
       <div class="form-group"><label>iOS PWA Linki</label><input id="set-dl-ios" class="form-control" value="${esc(s.iosDownloadUrl || "https://son-son.raksberber.workers.dev?ios=1")}" /></div>
-      <button class="btn btn-secondary" style="width:100%;" onclick="window.raksApp.saveAdminLinks()">Linkleri Kaydet</button>
+      <div style="display:flex; gap:10px;">
+        <div class="form-group" style="flex:1;"><label>Sürüm Kodu</label><input id="set-ver-code" type="number" class="form-control" value="${Number(s.latestVersionCode || WEB_APP_VERSION_CODE)}" /></div>
+        <div class="form-group" style="flex:1;"><label>Sürüm Adı</label><input id="set-ver-name" class="form-control" value="${esc(s.latestVersionName || WEB_APP_VERSION_NAME)}" /></div>
+      </div>
+      <div class="form-group"><label>Güncelleme Notu</label><input id="set-ver-notes" class="form-control" value="${esc(s.updateNotes || "")}" /></div>
+      <button class="btn btn-secondary" style="width:100%; margin-bottom:8px;" onclick="window.raksApp.saveAdminLinks()">Sürüm & Linkleri Kaydet</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-outline-gold btn-sm" style="flex:1;" onclick="window.raksApp.triggerTestUpdateBroadcast()">🧪 Test Güncellemesi Gönder (v9.9)</button>
+        <button class="btn btn-secondary btn-sm" style="flex:1;" onclick="window.raksApp.resetUpdateBroadcastToCurrent()">Normal Sürüme Dön (v${WEB_APP_VERSION_NAME})</button>
+      </div>
     </div>
 
     <div class="raks-card">
@@ -2322,11 +2331,35 @@ async function saveAdminLoyalty() {
 }
 
 async function saveAdminLinks() {
+  const verCode = Math.max(1, Math.min(100000, parseInt(document.getElementById("set-ver-code")?.value || String(WEB_APP_VERSION_CODE), 10) || WEB_APP_VERSION_CODE));
+  const verName = (document.getElementById("set-ver-name")?.value || WEB_APP_VERSION_NAME).trim().slice(0, 20) || WEB_APP_VERSION_NAME;
+  const verNotes = (document.getElementById("set-ver-notes")?.value || "").trim().slice(0, 300);
   await saveSettingsPatch({
     downloadPageUrl: document.getElementById("set-dl-page").value.trim().slice(0, 300),
     apkDownloadUrl: resolveDirectApkUrl(document.getElementById("set-dl-apk").value).slice(0, 300),
-    iosDownloadUrl: document.getElementById("set-dl-ios").value.trim().slice(0, 300)
-  }, "Linkler kaydedildi!");
+    iosDownloadUrl: document.getElementById("set-dl-ios").value.trim().slice(0, 300),
+    latestVersionCode: verCode,
+    latestVersionName: verName,
+    updateNotes: verNotes
+  }, "Sürüm ve linkler kaydedildi!");
+}
+
+async function triggerTestUpdateBroadcast() {
+  await saveSettingsPatch({
+    apkDownloadUrl: getDefaultApkUrl(),
+    latestVersionCode: 99,
+    latestVersionName: "9.9-test",
+    updateNotes: "🧪 Test güncellemesi başarılı! APK açıldığında otomatik güncelleme penceresi çalışıyor."
+  }, "Test güncellemesi (v9.9-test) tüm cihazlara gönderildi! APK'yı açıp kontrol edebilirsiniz.");
+}
+
+async function resetUpdateBroadcastToCurrent() {
+  await saveSettingsPatch({
+    apkDownloadUrl: getDefaultApkUrl(),
+    latestVersionCode: WEB_APP_VERSION_CODE,
+    latestVersionName: WEB_APP_VERSION_NAME,
+    updateNotes: "Doğrudan APK indirme, Web App üzerinden otomatik sürüm kontrolü ve Web App ile tam çift yönlü canlı senkronizasyon."
+  }, `Normal sürüme (v${WEB_APP_VERSION_NAME}) dönüldü.`);
 }
 
 async function addAdminEmail(raw) {
@@ -2523,6 +2556,8 @@ window.raksApp = {
   saveAdminShopSettings,
   saveAdminLoyalty,
   saveAdminLinks,
+  triggerTestUpdateBroadcast,
+  resetUpdateBroadcastToCurrent,
   addAdminEmail,
   removeAdminEmail,
   openManualBookingModal,
