@@ -218,4 +218,82 @@ object DateTimeUtils {
         val slotMins = parseMinutesOfDay(timeSlot, isEndTime = false) ?: return true
         return slotMins in startMins..endMins
     }
+
+    fun shiftMonth(monthPrefix: String, deltaMonths: Int): String {
+        return try {
+            val sdf = SimpleDateFormat("yyyy-MM", Locale.US)
+            val parsed = sdf.parse(monthPrefix) ?: Date()
+            val cal = Calendar.getInstance().apply {
+                time = parsed
+                set(Calendar.DAY_OF_MONTH, 1)
+                add(Calendar.MONTH, deltaMonths)
+            }
+            sdf.format(cal.time)
+        } catch (_: Exception) {
+            currentMonthPrefix()
+        }
+    }
+
+    fun shiftDay(dateIso: String, deltaDays: Int): String {
+        return try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val parsed = sdf.parse(dateIso) ?: Date()
+            val cal = Calendar.getInstance().apply {
+                time = parsed
+                add(Calendar.DAY_OF_YEAR, deltaDays)
+            }
+            sdf.format(cal.time)
+        } catch (_: Exception) {
+            todayIso()
+        }
+    }
+
+    fun monthGridCells(monthPrefix: String): List<String?> {
+        return try {
+            val monthSdf = SimpleDateFormat("yyyy-MM", Locale.US)
+            val daySdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val parsed = monthSdf.parse(monthPrefix) ?: return emptyList()
+            val cal = Calendar.getInstance().apply {
+                time = parsed
+                set(Calendar.DAY_OF_MONTH, 1)
+            }
+            val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK)
+            // Monday = 0, Tuesday = 1, ..., Sunday = 6
+            val leadingEmpty = (firstDayOfWeek + 5) % 7
+            val maxDays = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+
+            val cells = mutableListOf<String?>()
+            repeat(leadingEmpty) { cells.add(null) }
+            for (d in 1..maxDays) {
+                cal.set(Calendar.DAY_OF_MONTH, d)
+                cells.add(daySdf.format(cal.time))
+            }
+            while (cells.size % 7 != 0) {
+                cells.add(null)
+            }
+            cells
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun formatShortDayHeader(dateIso: String): String {
+        val today = todayIso()
+        val yesterday = shiftDay(today, -1)
+        val tomorrow = shiftDay(today, 1)
+        return try {
+            val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dateIso) ?: return dateIso
+            val formatted = SimpleDateFormat("d MMMM EEEE", turkishLocale)
+                .format(parsed)
+                .replaceFirstChar { it.titlecase(turkishLocale) }
+            when (dateIso) {
+                today -> "Bugün · $formatted"
+                yesterday -> "Dün · $formatted"
+                tomorrow -> "Yarın · $formatted"
+                else -> formatted
+            }
+        } catch (_: Exception) {
+            dateIso
+        }
+    }
 }

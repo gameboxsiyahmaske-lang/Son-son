@@ -46,8 +46,8 @@ const FIRESTORE_DB_ID = "ai-studio-android-sonkontr-cfdf16f6-c95b-486d-91a0-d18f
 const SHOP_ID = "raks_main";
 const DEFAULT_ADMINS = ["gameboxsiyahmaske@gmail.com", "sinasitokerr.is@gmail.com"];
 const DEFAULT_APK_URL = "https://son-son.raksberber.workers.dev/raks-berber.apk";
-const WEB_APP_VERSION_CODE = 5;
-const WEB_APP_VERSION_NAME = "1.4";
+const WEB_APP_VERSION_CODE = 6;
+const WEB_APP_VERSION_NAME = "1.5";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -143,6 +143,15 @@ const state = {
   expandedReportDays: {},
   revenueExpanded: false,
   modalBarberFilter: "MONTH",
+  ledgerOpen: false,
+  ledgerTab: "calendar", // calendar | monthly | barbers
+  ledgerMonth: "",
+  ledgerSelectedDate: "",
+  ledgerStaffFilter: "",
+  ledgerShowAllHours: false,
+  ledgerForcedStaffId: "",
+  ledgerExpandedMonthlyDay: "",
+  ledgerExpandedBarberId: "",
   blockManageStaffId: "",
   blockManageDateIso: "",
   qrMode: "webapp",
@@ -216,6 +225,60 @@ function isWithinHoursRange(slot, openTime, closeTime) {
   const close = (closeTime || "23:00").trim();
   if (!/^\d{2}:\d{2}$/.test(open) || !/^\d{2}:\d{2}$/.test(close)) return true;
   return slot >= open && slot < close;
+}
+
+function shiftMonthPrefix(ym, delta) {
+  const parts = String(ym || todayIso().slice(0, 7)).split("-").map(Number);
+  const d = new Date(parts[0] || new Date().getFullYear(), (parts[1] || 1) - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function shiftIsoDay(iso, delta) {
+  const [y, m, d] = String(iso || todayIso()).split("-").map(Number);
+  const dt = new Date(y, (m || 1) - 1, (d || 1) + delta);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+function buildMonthGridCells(ym) {
+  const [y, m] = String(ym || todayIso().slice(0, 7)).split("-").map(Number);
+  const first = new Date(y, (m || 1) - 1, 1);
+  const lead = (first.getDay() + 6) % 7; // Monday-first
+  const daysInMonth = new Date(y, m || 1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push(null);
+  for (let day = 1; day <= daysInMonth; day++) {
+    cells.push(`${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+  }
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
+
+const TR_MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const TR_WEEKDAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+
+function formatMonthYearTr(ym) {
+  const [y, m] = String(ym || todayIso().slice(0, 7)).split("-").map(Number);
+  return `${TR_MONTHS[(m || 1) - 1] || ""} ${y || ""}`.trim();
+}
+
+function formatDayHeaderTr(iso) {
+  const today = todayIso();
+  const yesterday = shiftIsoDay(today, -1);
+  const tomorrow = shiftIsoDay(today, 1);
+  const [y, m, d] = String(iso || today).split("-").map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  const base = `${d} ${TR_MONTHS[(m || 1) - 1] || ""} ${TR_WEEKDAYS[dt.getDay()] || ""}`;
+  if (iso === today) return `Bugün · ${base}`;
+  if (iso === yesterday) return `Dün · ${base}`;
+  if (iso === tomorrow) return `Yarın · ${base}`;
+  return base;
+}
+
+function getShopVisibleSlots() {
+  const open = (state.settings.openTime || "09:00").trim();
+  const close = (state.settings.closeTime || "23:00").trim();
+  const filtered = TIME_SLOTS.filter(s => isWithinHoursRange(s, open, close));
+  return filtered.length ? filtered : TIME_SLOTS;
 }
 
 function getBaseUrl() {
@@ -1613,387 +1676,436 @@ function renderApptDetailRowHtml(a, showPrices, showBarberName, modalTarget = ""
 
 function renderPerformanceReport(forcedStaffId) {
   const showPrices = state.settings.showPrices !== false;
-  const period = state.analyticsPeriod;
   const today = todayIso();
   const currentMonth = today.slice(0, 7);
-  const selectedDay = state.analyticsDayIso || today;
-  const days = recentAndUpcomingDays(14, 7);
-  const months = Array.from(new Set([currentMonth, ...state.appointments.map(a => (a.dateIso || "").slice(0, 7)).filter(x => x.length === 7)])).sort().reverse();
-  const selectedMonth = state.analyticsMonthPrefix || months[0] || currentMonth;
-
-  const periodLabels = { TODAY: "Bugün", DAY: selectedDay, MONTH: selectedMonth, ALL: "Tümü" };
-  const periodLabel = periodLabels[period] || "Bugün";
-
-  const staffFilter = forcedStaffId || state.analyticsStaffFilter;
-  const periodScoped = state.appointments.filter(a => {
-    if (period === "TODAY") return a.dateIso === today;
-    if (period === "DAY") return a.dateIso === selectedDay;
-    if (period === "MONTH") return (a.dateIso || "").startsWith(selectedMonth);
-    return true;
+  const activeOrDone = state.appointments.filter(a => {
+    if (a.status !== "CONFIRMED" && a.status !== "COMPLETED") return false;
+    return !forcedStaffId || a.staffId === forcedStaffId;
   });
-
-  const scoped = staffFilter ? periodScoped.filter(a => a.staffId === staffFilter) : periodScoped;
-  const activeOrDone = scoped.filter(a => a.status === "CONFIRMED" || a.status === "COMPLETED");
-  const doneCount = scoped.filter(a => a.status === "COMPLETED").length;
-  const cancelCount = scoped.filter(a => a.status === "CANCELLED" || a.status === "NO_SHOW").length;
-  const appCount = activeOrDone.filter(a => a.bookingSource !== "MANUAL").length;
-  const manualCount = activeOrDone.filter(a => a.bookingSource === "MANUAL").length;
-  const revenue = activeOrDone.filter(a => !a.loyaltyRewardUsed).reduce((sum, a) => sum + Number(a.priceTl || 0), 0);
-  const doneRevenue = activeOrDone.filter(a => !a.loyaltyRewardUsed && a.status === "COMPLETED").reduce((sum, a) => sum + Number(a.priceTl || 0), 0);
-  const pendingRevenue = Math.max(0, revenue - doneRevenue);
-
-  const barberSummaries = buildBarberSummaries(period, selectedDay, selectedMonth);
-  const maxBarberCount = Math.max(1, ...barberSummaries.map(b => b.periodCount));
-
-  // Staff self quick today/month strip when forcedStaffId is set
-  const mySummary = forcedStaffId ? barberSummaries.find(b => b.staffId === forcedStaffId) : null;
-
-  // Group activeOrDone by dateIso descending
-  const dailyMap = new Map();
-  activeOrDone.forEach(a => {
-    const k = a.dateIso || today;
-    if (!dailyMap.has(k)) dailyMap.set(k, []);
-    dailyMap.get(k).push(a);
-  });
-  const dailyEntries = Array.from(dailyMap.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  const todayAppts = activeOrDone.filter(a => a.dateIso === today).sort((x, y) => String(x.timeSlot).localeCompare(String(y.timeSlot)));
+  const monthAppts = activeOrDone.filter(a => (a.dateIso || "").startsWith(currentMonth));
+  const todayRev = todayAppts.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+  const monthRev = monthAppts.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+  const barberSummaries = !forcedStaffId ? buildBarberSummaries("MONTH", today, currentMonth) : [];
 
   return `
     <div class="raks-card">
-      <button class="btn btn-gold" style="width:100%; margin-bottom:12px;" onclick="window.raksApp.openManualBookingModal('${esc(forcedStaffId || "")}')">
+      <button class="btn btn-gold" style="width:100%; margin-bottom:12px;" onclick="window.raksApp.openManualBookingModal('${esc(forcedStaffId || "")}','${today}','')">
         + Manuel / Telefon Müşterisi Ekle
       </button>
 
-      ${mySummary ? `
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
-          <div class="kpi-box" style="padding:10px;">
-            <div class="kpi-val" style="font-size:17px;">${mySummary.todayCount} kişi</div>
-            <div class="kpi-lbl">Bugün ${showPrices ? `· ${mySummary.todayRevenue} ₺` : ""}</div>
-          </div>
-          <div class="kpi-box" style="padding:10px;">
-            <div class="kpi-val" style="font-size:17px; color:var(--success);">${mySummary.monthCount} kişi</div>
-            <div class="kpi-lbl">Bu Ay ${showPrices ? `· ${mySummary.monthRevenue} ₺` : ""}</div>
-          </div>
-        </div>
-      ` : ""}
-
-      <div class="chip-row" style="margin-bottom:10px;">
-        ${[["TODAY","Bugün"],["DAY","Gün Seç"],["MONTH","Aylık"],["ALL","Tümü"]].map(([id,lbl]) =>
-          `<button class="chip ${period === id ? "active" : ""}" onclick="window.raksApp.setAnalyticsPeriod('${id}')">${lbl}</button>`
-        ).join("")}
-      </div>
-
-      ${period === "DAY" ? `
-        <div class="form-group">
-          <select class="form-control" onchange="window.raksApp.setAnalyticsDay(this.value)">
-            ${days.map(d => `<option value="${d}" ${d === selectedDay ? "selected" : ""}>${d}</option>`).join("")}
-          </select>
-        </div>
-      ` : ""}
-
-      ${period === "MONTH" ? `
-        <div class="form-group">
-          <select class="form-control" onchange="window.raksApp.setAnalyticsMonth(this.value)">
-            ${months.map(m => `<option value="${m}" ${m === selectedMonth ? "selected" : ""}>${m}</option>`).join("")}
-          </select>
-        </div>
-      ` : ""}
-
-      ${!forcedStaffId ? `
-        <div class="chip-row" style="margin-bottom:12px;">
-          <button class="chip ${!state.analyticsStaffFilter ? "active" : ""}" onclick="window.raksApp.setAnalyticsStaff('')">Tüm Kadro</button>
-          ${barberSummaries.map(b => `<button class="chip ${state.analyticsStaffFilter === b.staffId ? "active" : ""}" onclick="window.raksApp.setAnalyticsStaff('${esc(b.staffId)}')">${b.isAdmin ? "👑 " : ""}${esc(b.staffName)}</button>`).join("")}
-        </div>
-      ` : ""}
-
       <div class="kpi-grid">
-        <div class="kpi-box"><div class="kpi-val">${activeOrDone.length}</div><div class="kpi-lbl">Toplam Tıraş</div></div>
-        <div class="kpi-box"><div class="kpi-val" style="color:var(--success);">${doneCount}</div><div class="kpi-lbl">Tamamlanan</div></div>
-        <div class="kpi-box"><div class="kpi-val">${appCount} / ${manualCount}</div><div class="kpi-lbl">Uygulama / Manuel</div></div>
-        <div class="kpi-box"><div class="kpi-val" style="color:var(--danger);">${cancelCount}</div><div class="kpi-lbl">İptal / Gelmedi</div></div>
+        <div class="kpi-box"><div class="kpi-val">${todayAppts.length} kişi</div><div class="kpi-lbl">Bugün Toplam</div></div>
+        <div class="kpi-box"><div class="kpi-val" style="color:var(--success);">${monthAppts.length} kişi</div><div class="kpi-lbl">Bu Ay Toplam</div></div>
+        ${showPrices ? `<div class="kpi-box"><div class="kpi-val">${todayRev} ₺</div><div class="kpi-lbl">Bugün Ciro</div></div>` : ""}
       </div>
 
       ${showPrices ? `
-        <div class="accordion-box" style="margin-top:12px; border-color:rgba(216,164,68,0.55); background:var(--gold-soft);">
-          <div class="accordion-summary" onclick="window.raksApp.toggleRevenueExpand()">
-            <div>
-              <strong style="color:#fff; font-size:14.5px;">💰 Tahmini Ciro (${esc(periodLabel)})</strong>
-              <div style="font-size:12px; color:var(--text-muted);">Detaylı kazanç dağılımı için dokunun</div>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <strong style="color:var(--gold-bright); font-size:18px;">${revenue} ₺</strong>
-              <span style="color:var(--gold-bright);">${state.revenueExpanded ? "▲" : "▼"}</span>
-            </div>
+        <div class="raks-card highlight" style="padding:11px 14px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="color:#fff; font-size:13.5px;">💰 ${esc(formatMonthYearTr(currentMonth))} Cirosu</strong>
+            <strong style="color:var(--gold-bright); font-size:17px;">${monthRev} ₺</strong>
           </div>
-          ${state.revenueExpanded ? `
-            <div class="accordion-body">
-              <div style="font-size:12.5px; color:var(--text); padding:8px 0;">
-                Tamamlanan: <strong style="color:var(--success);">${doneRevenue} ₺</strong> · Onaylı Bekleyen: <strong style="color:var(--gold-bright);">${pendingRevenue} ₺</strong>
-              </div>
-              ${!forcedStaffId ? barberSummaries.map(b => `
-                <div onclick="window.raksApp.openBarberDetailModal('${esc(b.staffId)}')" style="display:flex; justify-content:space-between; padding:6px 0; cursor:pointer; border-top:1px solid rgba(255,255,255,0.05);">
-                  <span style="font-size:13px; color:#fff;">${b.isAdmin ? "👑 " : ""}${esc(b.staffName)}</span>
-                  <span style="font-size:13px; font-weight:700; color:var(--gold-bright);">${b.periodCount} kişi · ${b.periodRevenue} ₺ ›</span>
-                </div>
-              `).join("") : ""}
-              ${!forcedStaffId ? `
-                <button class="btn btn-outline-gold btn-sm" style="width:100%; margin-top:8px;" onclick="window.raksApp.openRevenueDetailModal()">
-                  Ciro & Kazanç Penceresini Aç ↗
-                </button>
-              ` : ""}
+        </div>
+      ` : ""}
+
+      <button class="btn btn-gold" style="width:100%; justify-content:space-between; padding:14px 16px; margin-bottom:8px;" onclick="window.raksApp.openFullLedgerModal('calendar','${esc(forcedStaffId || "")}','${today}','')">
+        <span style="text-align:left;">
+          <strong style="display:block; font-size:14.5px;">📅 Tam Pencere Takvim & Tıraş Defteri</strong>
+          <small style="font-weight:500; opacity:0.85;">Gün seç, saat saat müşteri & berber listesini gör</small>
+        </span>
+        <span style="font-size:18px;">↗</span>
+      </button>
+
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <button class="btn btn-secondary" style="flex:1;" onclick="window.raksApp.openFullLedgerModal('monthly','${esc(forcedStaffId || "")}','${today}','')">
+          📆 Aylık Rapor
+        </button>
+        ${!forcedStaffId ? `
+          <button class="btn btn-secondary" style="flex:1;" onclick="window.raksApp.openFullLedgerModal('barbers','','${today}','')">
+            ✂️ Berberler (Yönetici)
+          </button>
+        ` : ""}
+      </div>
+
+      ${!forcedStaffId && barberSummaries.length ? `
+        <div style="border-top:1px solid rgba(255,255,255,0.07); padding-top:10px;">
+          <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:8px;">
+            Bugün Kadro Özeti (Takvimde açmak için dokunun)
+          </div>
+          ${barberSummaries.map(b => `
+            <div onclick="window.raksApp.openFullLedgerModal('calendar','','${today}','${esc(b.staffId)}')" style="display:flex; justify-content:space-between; align-items:center; padding:9px 11px; margin-bottom:6px; border-radius:10px; background:var(--card-alt); border:1px solid var(--border); cursor:pointer;">
+              <strong style="color:#fff; font-size:13px;">${b.isAdmin ? "👑 " : ""}${esc(b.staffName)}</strong>
+              <span style="color:var(--gold-bright); font-size:12px; font-weight:700;">
+                Bugün: ${b.todayCount}${showPrices ? ` (${b.todayRevenue} ₺)` : ""} · Ay: ${b.monthCount} ›
+              </span>
             </div>
-          ` : ""}
+          `).join("")}
+        </div>
+      ` : forcedStaffId && todayAppts.length ? `
+        <div style="border-top:1px solid rgba(255,255,255,0.07); padding-top:10px;">
+          <div style="font-size:12px; font-weight:700; color:var(--gold-bright); margin-bottom:6px;">Bugünün Tıraşları (${todayAppts.length} kişi)</div>
+          ${todayAppts.slice(0, 4).map(a => renderApptDetailRowHtml(a, showPrices, false)).join("")}
         </div>
       ` : ""}
     </div>
+  `;
+}
 
-    ${!forcedStaffId && barberSummaries.length ? `
-      <div class="raks-card">
-        <h3 style="color:var(--gold-bright); font-size:16px; margin-bottom:10px;">
-          📊 Berber Bazlı Detaylı Performans (Yönetici Dahil)
-        </h3>
-        ${barberSummaries.map(b => {
-          const isExpanded = Boolean(state.expandedBarberIds[b.staffId]);
-          const pct = Math.round((b.periodCount / maxBarberCount) * 100);
-          const barberGrouped = new Map();
-          b.periodAppts.forEach(a => {
-            if (!barberGrouped.has(a.dateIso)) barberGrouped.set(a.dateIso, []);
-            barberGrouped.get(a.dateIso).push(a);
-          });
-          const barberDays = Array.from(barberGrouped.entries()).sort((x, y) => y[0].localeCompare(x[0]));
+function openFullLedgerModal(tab = "calendar", forcedStaffId = "", dateIso = "", staffFilter = "") {
+  const today = todayIso();
+  state.ledgerForcedStaffId = forcedStaffId || "";
+  state.ledgerTab = (state.ledgerForcedStaffId && tab === "barbers") ? "calendar" : (tab || "calendar");
+  const targetDate = dateIso || state.ledgerSelectedDate || today;
+  state.ledgerSelectedDate = targetDate;
+  state.ledgerMonth = targetDate.slice(0, 7);
+  state.ledgerStaffFilter = state.ledgerForcedStaffId || staffFilter || "";
+  state.ledgerOpen = true;
+  document.getElementById("ledger-modal").style.display = "flex";
+  renderFullLedgerModal();
+}
+
+function closeFullLedgerModal() {
+  state.ledgerOpen = false;
+  document.getElementById("ledger-modal").style.display = "none";
+}
+
+function renderLedgerSlotApptCard(a, showPrices, showBarberName) {
+  const isDone = a.status === "COMPLETED";
+  const isManual = a.bookingSource === "MANUAL";
+  const parts = [];
+  if (showBarberName) parts.push(esc(a.staffName || "Berber"));
+  parts.push(esc(a.serviceName || "Hizmet"));
+  if (showPrices) {
+    parts.push(a.loyaltyRewardUsed ? "Ücretsiz Ödül" : `${Number(a.priceTl || 0)} ₺`);
+  } else if (a.loyaltyRewardUsed) {
+    parts.push("Ücretsiz Ödül");
+  }
+  return `
+    <div class="slot-ledger-row ${isDone ? "done" : "confirmed"}">
+      <div class="slot-time-pill">${esc(a.timeSlot)}</div>
+      <div style="flex:1; min-width:0;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <strong style="color:#fff; font-size:13.5px;">${esc(a.customerName)}</strong>
+          <span class="badge ${isManual ? "badge-gold" : "badge-open"}" style="font-size:10px; padding:2px 6px;">${isManual ? "Manuel" : "Uyg."}</span>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">${parts.join(" · ")}</div>
+        ${a.customerPhone ? `<div style="font-size:11px; color:var(--text-muted); opacity:0.85;">Tel: ${esc(a.customerPhone)}</div>` : ""}
+      </div>
+      <div>
+        ${isDone
+          ? `<span class="badge badge-open" style="font-size:10.5px;">Tamamlandı</span>`
+          : `<button class="btn btn-success btn-sm" onclick="window.raksApp.updateApptStatus('${esc(a.id)}','COMPLETED','ledger')">✓ Bitir</button>`
+        }
+      </div>
+    </div>
+  `;
+}
+
+function renderFullLedgerModal() {
+  const el = document.getElementById("ledger-modal-body");
+  if (!el || !state.ledgerOpen) return;
+
+  const showPrices = state.settings.showPrices !== false;
+  const forcedId = state.ledgerForcedStaffId || "";
+  const today = todayIso();
+  const visibleMonth = state.ledgerMonth || today.slice(0, 7);
+  const selectedDate = state.ledgerSelectedDate || today;
+  const activeStaffFilter = forcedId || state.ledgerStaffFilter || "";
+
+  const allActiveOrDone = state.appointments.filter(a => a.status === "CONFIRMED" || a.status === "COMPLETED");
+  const barberSummaries = buildBarberSummaries("MONTH", selectedDate, visibleMonth);
+
+  const tabs = forcedId
+    ? [["calendar", "📅 Takvim & Saatler"], ["monthly", "📆 Aylık Rapor"]]
+    : [["calendar", "📅 Takvim & Saatler"], ["monthly", "📆 Aylık Rapor"], ["barbers", "✂️ Berberler"]];
+
+  let bodyHtml = "";
+
+  if (state.ledgerTab === "calendar") {
+    const scoped = activeStaffFilter ? allActiveOrDone.filter(a => a.staffId === activeStaffFilter) : allActiveOrDone;
+    const monthCounts = {};
+    scoped.filter(a => (a.dateIso || "").startsWith(visibleMonth)).forEach(a => {
+      monthCounts[a.dateIso] = (monthCounts[a.dateIso] || 0) + 1;
+    });
+    const gridCells = buildMonthGridCells(visibleMonth);
+    const todayTotal = scoped.filter(a => a.dateIso === today).length;
+    const todayRev = scoped.filter(a => a.dateIso === today && !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+    const dayAppts = scoped.filter(a => a.dateIso === selectedDate).sort((x, y) => String(x.timeSlot).localeCompare(String(y.timeSlot)));
+    const dayDone = dayAppts.filter(a => a.status === "COMPLETED").length;
+    const dayRev = dayAppts.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+    const yesterday = shiftIsoDay(today, -1);
+    const tomorrow = shiftIsoDay(today, 1);
+
+    const baseSlots = getShopVisibleSlots();
+    const timelineSlots = Array.from(new Set([...baseSlots, ...dayAppts.map(a => a.timeSlot)])).sort();
+    const visibleTimeline = state.ledgerShowAllHours
+      ? timelineSlots
+      : timelineSlots.filter(slot => dayAppts.some(a => a.timeSlot === slot));
+
+    bodyHtml = `
+      ${!forcedId && barberSummaries.length ? `
+        <div class="chip-row" style="margin-bottom:10px;">
+          <button class="chip ${!activeStaffFilter ? "active" : ""}" onclick="window.raksApp.setLedgerStaffFilter('')">Tüm Kadro</button>
+          ${barberSummaries.map(b => `<button class="chip ${activeStaffFilter === b.staffId ? "active" : ""}" onclick="window.raksApp.setLedgerStaffFilter('${activeStaffFilter === b.staffId ? "" : esc(b.staffId)}')">${b.isAdmin ? "👑 " : ""}${esc(b.staffName)}</button>`).join("")}
+        </div>
+      ` : ""}
+
+      <div class="raks-card" style="padding:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+          <button class="btn btn-secondary btn-sm" onclick="window.raksApp.shiftLedgerMonth(-1)">◀</button>
+          <div style="text-align:center;">
+            <strong style="color:#fff; font-size:16px;">${esc(formatMonthYearTr(visibleMonth))}</strong>
+            ${visibleMonth !== today.slice(0, 7) ? `<div><button class="btn btn-sm" style="background:none; color:var(--gold-bright); padding:2px 6px;" onclick="window.raksApp.selectLedgerDate('${today}', true)">Bu Aya Dön</button></div>` : ""}
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="window.raksApp.shiftLedgerMonth(1)">▶</button>
+        </div>
+
+        <div style="display:flex; gap:6px; margin-bottom:10px;">
+          <button class="chip ${selectedDate === yesterday ? "active" : ""}" style="flex:1;" onclick="window.raksApp.selectLedgerDate('${yesterday}', true)">Dün</button>
+          <button class="chip ${selectedDate === today ? "active" : ""}" style="flex:1;" onclick="window.raksApp.selectLedgerDate('${today}', true)">Bugün (${todayTotal})</button>
+          <button class="chip ${selectedDate === tomorrow ? "active" : ""}" style="flex:1;" onclick="window.raksApp.selectLedgerDate('${tomorrow}', true)">Yarın</button>
+        </div>
+
+        <div class="cal-weekdays">
+          ${["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"].map(w => `<div class="cal-wd">${w}</div>`).join("")}
+        </div>
+        <div class="cal-grid">
+          ${gridCells.map(cellIso => {
+            if (!cellIso) return `<div style="height:50px;"></div>`;
+            const dayNum = Number(cellIso.slice(-2));
+            const cnt = monthCounts[cellIso] || 0;
+            const cls = [
+              "cal-cell",
+              cnt > 0 ? "has-data" : "",
+              cellIso === today ? "today" : "",
+              cellIso === selectedDate ? "active" : ""
+            ].filter(Boolean).join(" ");
+            return `
+              <button type="button" class="${cls}" onclick="window.raksApp.selectLedgerDate('${cellIso}', false)">
+                <span class="cal-day-num">${dayNum}</span>
+                ${cnt > 0 ? `<span class="cal-badge">${cnt}</span>` : ""}
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </div>
+
+      <div class="raks-card" style="padding:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <div>
+            <strong style="color:#fff; font-size:15px;">${esc(formatDayHeaderTr(selectedDate))}</strong>
+            <div style="font-size:12px; color:var(--gold-bright); margin-top:2px;">
+              ${showPrices
+                ? `Seçili Gün: ${dayAppts.length} Tıraş · ${dayRev} ₺  |  Bugün: ${todayTotal} kişi · ${todayRev} ₺`
+                : `Seçili Gün: ${dayAppts.length} Tıraş (${dayDone} bitti)  |  Bugün: ${todayTotal} kişi`}
+            </div>
+          </div>
+          <button class="btn btn-outline-gold btn-sm" onclick="window.raksApp.openManualBookingModal('${esc(activeStaffFilter)}','${selectedDate}','')">+ Ekle</button>
+        </div>
+
+        <div class="chip-row" style="margin-bottom:10px;">
+          <button class="chip ${!state.ledgerShowAllHours ? "active" : ""}" style="flex:1;" onclick="window.raksApp.toggleLedgerAllHours(false)">Dolu Saatler (${dayAppts.length})</button>
+          <button class="chip ${state.ledgerShowAllHours ? "active" : ""}" style="flex:1;" onclick="window.raksApp.toggleLedgerAllHours(true)">Tüm Saatler (${timelineSlots.length})</button>
+        </div>
+
+        ${visibleTimeline.length === 0 ? `
+          <div style="text-align:center; padding:18px 8px; color:var(--text-muted); font-size:13px;">
+            Bu gün için kayıtlı tıraş bulunmuyor. Boş saate müşteri eklemek için <strong>"Tüm Saatler"</strong> sekmesine geçebilirsiniz.
+          </div>
+        ` : visibleTimeline.map(slot => {
+          const slotAppts = dayAppts.filter(a => a.timeSlot === slot);
+          if (!slotAppts.length) {
+            return `
+              <div class="slot-ledger-empty" onclick="window.raksApp.openManualBookingModal('${esc(activeStaffFilter)}','${selectedDate}','${slot}')">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <strong style="color:var(--text-muted); font-size:13px;">${slot}</strong>
+                  <span style="color:var(--text-muted); font-size:12.5px; opacity:0.75;">Boş Saat</span>
+                </div>
+                <span style="color:var(--gold-bright); font-size:12px; font-weight:700;">+ Müşteri Ekle</span>
+              </div>
+            `;
+          }
+          return slotAppts.map(a => renderLedgerSlotApptCard(a, showPrices, !forcedId)).join("");
+        }).join("")}
+      </div>
+    `;
+  } else if (state.ledgerTab === "monthly") {
+    const scopedAll = activeStaffFilter ? state.appointments.filter(a => a.staffId === activeStaffFilter) : state.appointments;
+    const monthAll = scopedAll.filter(a => (a.dateIso || "").startsWith(visibleMonth));
+    const monthActive = monthAll.filter(a => a.status === "CONFIRMED" || a.status === "COMPLETED");
+    const todayTotal = allActiveOrDone.filter(a => a.dateIso === today && (!activeStaffFilter || a.staffId === activeStaffFilter)).length;
+    const monthDone = monthActive.filter(a => a.status === "COMPLETED").length;
+    const monthCancel = monthAll.filter(a => a.status === "CANCELLED" || a.status === "NO_SHOW").length;
+    const monthMan = monthActive.filter(a => a.bookingSource === "MANUAL").length;
+    const monthApp = monthActive.length - monthMan;
+    const monthRev = monthActive.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+    const monthDoneRev = monthActive.filter(a => !a.loyaltyRewardUsed && a.status === "COMPLETED").reduce((s, a) => s + Number(a.priceTl || 0), 0);
+    const monthPendRev = Math.max(0, monthRev - monthDoneRev);
+
+    const dayMap = new Map();
+    monthActive.forEach(a => {
+      if (!dayMap.has(a.dateIso)) dayMap.set(a.dateIso, []);
+      dayMap.get(a.dateIso).push(a);
+    });
+    const dayGroups = Array.from(dayMap.entries()).sort((x, y) => y[0].localeCompare(x[0]));
+
+    bodyHtml = `
+      ${!forcedId && barberSummaries.length ? `
+        <div class="chip-row" style="margin-bottom:10px;">
+          <button class="chip ${!activeStaffFilter ? "active" : ""}" onclick="window.raksApp.setLedgerStaffFilter('')">Tüm Kadro</button>
+          ${barberSummaries.map(b => `<button class="chip ${activeStaffFilter === b.staffId ? "active" : ""}" onclick="window.raksApp.setLedgerStaffFilter('${activeStaffFilter === b.staffId ? "" : esc(b.staffId)}')">${b.isAdmin ? "👑 " : ""}${esc(b.staffName)}</button>`).join("")}
+        </div>
+      ` : ""}
+
+      <div class="raks-card" style="padding:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+          <button class="btn btn-secondary btn-sm" onclick="window.raksApp.shiftLedgerMonth(-1)">◀</button>
+          <strong style="color:#fff; font-size:16px;">${esc(formatMonthYearTr(visibleMonth))} Özeti</strong>
+          <button class="btn btn-secondary btn-sm" onclick="window.raksApp.shiftLedgerMonth(1)">▶</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box"><div class="kpi-val">${todayTotal}</div><div class="kpi-lbl">Bugün Toplam</div></div>
+          <div class="kpi-box"><div class="kpi-val">${monthActive.length}</div><div class="kpi-lbl">Bu Ay Toplam</div></div>
+          <div class="kpi-box"><div class="kpi-val" style="color:var(--success);">${monthDone}</div><div class="kpi-lbl">Tamamlanan</div></div>
+          <div class="kpi-box"><div class="kpi-val">${monthApp} / ${monthMan}</div><div class="kpi-lbl">Uyg. / Manuel</div></div>
+          <div class="kpi-box"><div class="kpi-val" style="color:var(--danger);">${monthCancel}</div><div class="kpi-lbl">İptal / Gelmedi</div></div>
+        </div>
+
+        ${showPrices ? `
+          <div class="raks-card highlight" style="padding:12px; margin-bottom:0;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="color:#fff; font-size:14px;">💰 Aylık Toplam Ciro</strong>
+              <strong style="color:var(--gold-bright); font-size:18px;">${monthRev} ₺</strong>
+            </div>
+            <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">
+              Tamamlanan: <strong style="color:var(--success);">${monthDoneRev} ₺</strong> · Onaylı Bekleyen: <strong style="color:var(--gold-bright);">${monthPendRev} ₺</strong>
+            </div>
+          </div>
+        ` : ""}
+      </div>
+
+      <div class="raks-card" style="padding:14px;">
+        <h4 style="color:var(--gold-bright); font-size:15px; margin-bottom:10px;">Günlük Döküm (${dayGroups.length} aktif gün)</h4>
+        ${dayGroups.length === 0 ? `<p style="color:var(--text-muted); font-size:13px;">Bu ay için kayıtlı tıraş yok.</p>` : dayGroups.map(([dIso, list]) => {
+          const isOpen = state.ledgerExpandedMonthlyDay === dIso || (state.ledgerExpandedMonthlyDay === "" && dIso === today);
+          const dRev = list.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+          const counts = {};
+          list.forEach(a => { counts[a.staffName || "Berber"] = (counts[a.staffName || "Berber"] || 0) + 1; });
+          const barberLine = Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join(" · ");
 
           return `
             <div class="accordion-box">
-              <div class="accordion-summary" onclick="window.raksApp.toggleReportBarber('${esc(b.staffId)}')">
+              <div class="accordion-summary" onclick="window.raksApp.toggleLedgerMonthlyDay('${esc(dIso)}')">
                 <div style="flex:1; min-width:0;">
-                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                    <strong style="color:#fff; font-size:14.5px;">${esc(b.staffName)}</strong>
-                    ${b.isAdmin ? `<span class="badge badge-gold" style="font-size:10px;">👑 Yönetici</span>` : ""}
-                  </div>
-                  <div style="font-size:12px; color:var(--gold-bright); margin-top:3px;">
-                    Dönem: ${b.periodCount} kişi (${b.periodDone} bitti) ${showPrices ? `· ${b.periodRevenue} ₺` : ""}
-                  </div>
-                  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
-                    <span class="badge badge-open" style="font-size:10.5px;">Bugün: ${b.todayCount} kişi${showPrices ? ` (${b.todayRevenue} ₺)` : ""}</span>
-                    <span class="badge badge-gold" style="font-size:10.5px;">Bu Ay: ${b.monthCount} kişi${showPrices ? ` (${b.monthRevenue} ₺)` : ""}</span>
-                  </div>
+                  <strong style="color:#fff; font-size:13.5px;">${dIso === today ? "Bugün" : esc(dIso)} · ${list.length} Kişi ${showPrices ? `· ${dRev} ₺` : ""}</strong>
+                  <div style="font-size:11.5px; color:var(--gold-bright); margin-top:2px;">${esc(barberLine)}</div>
                 </div>
-                <span style="color:var(--gold-bright); font-size:14px;">${isExpanded ? "▲" : "▼"}</span>
-              </div>
-
-              <div style="padding:0 14px 10px;">
-                <div class="progress-track" style="margin-bottom:8px;">
-                  <div class="progress-fill" style="width:${pct}%;"></div>
-                </div>
-                <div style="display:flex; gap:8px;">
-                  <button class="btn btn-outline-gold btn-sm" style="flex:1;" onclick="window.raksApp.openBarberDetailModal('${esc(b.staffId)}')">
-                    Detay Penceresini Aç ↗
-                  </button>
-                  <button class="btn ${state.analyticsStaffFilter === b.staffId ? "btn-gold" : "btn-secondary"} btn-sm" onclick="window.raksApp.setAnalyticsStaff('${state.analyticsStaffFilter === b.staffId ? "" : esc(b.staffId)}')">
-                    ${state.analyticsStaffFilter === b.staffId ? "✓ Filtreli" : "Filtrele"}
-                  </button>
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <button class="btn btn-outline-gold btn-sm" onclick="event.stopPropagation(); window.raksApp.openDayFromMonthly('${esc(dIso)}')">Takvim ›</button>
+                  <span style="color:var(--gold-bright);">${isOpen ? "▲" : "▼"}</span>
                 </div>
               </div>
-
-              ${isExpanded ? `
-                <div class="accordion-body">
-                  ${barberDays.length === 0 ? `
-                    <p style="font-size:12.5px; color:var(--text-muted); padding-top:8px;">Bu dönemde kayıtlı tıraş yok. Tüm aylar için 'Detay Penceresini Aç' butonuna dokunun.</p>
-                  ` : barberDays.map(([dIso, list]) => {
-                    const dRev = list.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
-                    return `
-                      <div style="margin-top:8px;">
-                        <div style="font-size:12px; font-weight:700; color:var(--gold-bright); margin-bottom:2px;">
-                          📅 ${esc(dIso)} · ${list.length} kişi ${showPrices ? `· ${dRev} ₺` : ""}
-                        </div>
-                        ${list.slice().sort((x, y) => String(x.timeSlot).localeCompare(String(y.timeSlot))).map(a => renderApptDetailRowHtml(a, showPrices, false)).join("")}
-                      </div>
-                    `;
-                  }).join("")}
+              ${isOpen ? `
+                <div class="accordion-body" style="padding-top:8px;">
+                  ${list.slice().sort((x, y) => String(x.timeSlot).localeCompare(String(y.timeSlot))).map(a => renderLedgerSlotApptCard(a, showPrices, !forcedId)).join("")}
                 </div>
               ` : ""}
             </div>
           `;
         }).join("")}
       </div>
-    ` : ""}
-
-    <div class="raks-card">
-      <h3 style="color:var(--gold-bright); font-size:16px; margin-bottom:10px;">
-        📅 Günlük Tıraş & Müşteri Detayı (${dailyEntries.length} gün)
-      </h3>
-      ${dailyEntries.length === 0 ? `
-        <p style="text-align:center; color:var(--text-muted); font-size:13px;">Bu dönemde kayıt yok.</p>
-      ` : dailyEntries.map(([dIso, dayList]) => {
-        const isDayOpen = state.expandedReportDays[dIso] !== undefined ? state.expandedReportDays[dIso] : (dIso === today || dailyEntries.length === 1);
-        const dayRev = dayList.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
-        const byBarberCounts = {};
-        dayList.forEach(a => {
-          const bn = a.staffName || "Berber";
-          byBarberCounts[bn] = (byBarberCounts[bn] || 0) + 1;
+    `;
+  } else {
+    const maxMonth = Math.max(1, ...barberSummaries.map(b => b.monthCount));
+    bodyHtml = `
+      <div style="font-size:13px; font-weight:700; color:var(--gold-bright); margin-bottom:10px;">
+        Kadro Performansı (Yönetici Dahil · ${esc(formatMonthYearTr(visibleMonth))})
+      </div>
+      ${barberSummaries.map(b => {
+        const isOpen = state.ledgerExpandedBarberId === b.staffId || (!state.ledgerExpandedBarberId && barberSummaries[0]?.staffId === b.staffId);
+        const pct = Math.round((b.monthCount / maxMonth) * 100);
+        const dayMap = new Map();
+        b.periodAppts.forEach(a => {
+          if (!dayMap.has(a.dateIso)) dayMap.set(a.dateIso, []);
+          dayMap.get(a.dateIso).push(a);
         });
-        const breakdownStr = Object.entries(byBarberCounts).map(([k, v]) => `${k}: ${v} kişi`).join(" · ");
+        const days = Array.from(dayMap.entries()).sort((x, y) => y[0].localeCompare(x[0]));
 
         return `
-          <div class="accordion-box">
-            <div class="accordion-summary" onclick="window.raksApp.toggleReportDay('${esc(dIso)}')">
-              <div style="flex:1; min-width:0;">
-                <strong style="color:#fff; font-size:14px;">${dIso === today ? "Bugün" : esc(dIso)} · ${dayList.length} Kişi ${showPrices ? `· ${dayRev} ₺` : ""}</strong>
-                <div style="font-size:12px; color:var(--gold-bright); margin-top:2px;">${esc(breakdownStr)}</div>
+          <div class="raks-card" style="padding:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="window.raksApp.toggleLedgerBarber('${esc(b.staffId)}')">
+              <div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <strong style="color:#fff; font-size:15px;">${esc(b.staffName)}</strong>
+                  ${b.isAdmin ? `<span class="badge badge-gold" style="font-size:10px;">👑 Yönetici</span>` : ""}
+                </div>
+                <div style="font-size:12px; color:var(--gold-bright); margin-top:2px;">
+                  Seçili Ay: ${b.periodCount} kişi (${b.periodDone} bitti)${showPrices ? ` · ${b.periodRevenue} ₺` : ""}
+                </div>
               </div>
-              <div style="display:flex; align-items:center; gap:6px;">
-                <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); window.raksApp.openDayDetailModal('${esc(dIso)}')" title="Pencerede Aç">↗</button>
-                <span style="color:var(--gold-bright);">${isDayOpen ? "▲" : "▼"}</span>
-              </div>
+              <span style="color:var(--gold-bright);">${isOpen ? "▲" : "▼"}</span>
             </div>
-            ${isDayOpen ? `
-              <div class="accordion-body">
-                ${dayList.slice().sort((x, y) => String(x.timeSlot).localeCompare(String(y.timeSlot))).map(a => renderApptDetailRowHtml(a, showPrices, true)).join("")}
+
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin:8px 0;">
+              <span class="badge badge-open" style="font-size:10.5px;">Bugün: ${b.todayCount}${showPrices ? ` (${b.todayRevenue} ₺)` : ""}</span>
+              <span class="badge badge-gold" style="font-size:10.5px;">Tüm Zamanlar: ${b.allAppts.length}${showPrices ? ` (${b.allRevenue} ₺)` : ""}</span>
+            </div>
+
+            <div class="progress-track" style="margin-bottom:8px;">
+              <div class="progress-fill" style="width:${pct}%;"></div>
+            </div>
+
+            <button class="btn btn-outline-gold btn-sm" style="width:100%;" onclick="window.raksApp.filterBarberInCalendar('${esc(b.staffId)}')">
+              📅 Takvim & Saatlik Defterde Gör
+            </button>
+
+            ${isOpen ? `
+              <div style="margin-top:10px; border-top:1px solid var(--border); padding-top:8px;">
+                ${days.length === 0 ? `<p style="font-size:12.5px; color:var(--text-muted);">Bu ay için kayıtlı tıraş yok.</p>` : days.map(([dIso, list]) => {
+                  const dRev = list.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+                  return `
+                    <div style="margin-bottom:8px;">
+                      <div style="font-size:12px; font-weight:700; color:var(--gold-bright); margin-bottom:4px;">
+                        ${dIso === today ? "Bugün" : esc(dIso)} · ${list.length} kişi${showPrices ? ` · ${dRev} ₺` : ""}
+                      </div>
+                      ${list.slice().sort((x, y) => String(x.timeSlot).localeCompare(String(y.timeSlot))).map(a => renderLedgerSlotApptCard(a, showPrices, false)).join("")}
+                    </div>
+                  `;
+                }).join("")}
               </div>
             ` : ""}
           </div>
         `;
       }).join("")}
-    </div>
-  `;
-}
+    `;
+  }
 
-function openBarberDetailModal(staffId) {
-  const showPrices = state.settings.showPrices !== false;
-  const period = state.analyticsPeriod;
-  const today = todayIso();
-  const currentMonth = today.slice(0, 7);
-  const selectedDay = state.analyticsDayIso || today;
-  const selectedMonth = state.analyticsMonthPrefix || currentMonth;
-  const b = buildBarberSummaries(period, selectedDay, selectedMonth).find(x => x.staffId === staffId);
-  if (!b) return;
-
-  const f = state.modalBarberFilter || "MONTH";
-  const scoped = f === "TODAY" ? b.todayAppts : f === "MONTH" ? b.monthAppts : b.allAppts;
-  const map = new Map();
-  scoped.forEach(a => {
-    if (!map.has(a.dateIso)) map.set(a.dateIso, []);
-    map.get(a.dateIso).push(a);
-  });
-  const dayGroups = Array.from(map.entries()).sort((x, y) => y[0].localeCompare(x[0]));
-
-  openDynamicModal(`
-    <div class="modal-head">
-      <h3>${b.isAdmin ? "👑 " : ""}${esc(b.staffName)}</h3>
-      <button class="close-btn" onclick="window.raksApp.closeDynamicModal()">&times;</button>
-    </div>
-    <p style="font-size:12px; color:var(--gold-bright); margin-bottom:12px;">
-      ${b.isAdmin ? "Yönetici Berber Tıraş & Müşteri Detayı" : "Personel Tıraş & Müşteri Detayı"}
-    </p>
-    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px;">
-      <div class="kpi-box" style="padding:9px;"><div class="kpi-val" style="font-size:16px;">${b.todayCount} kişi</div><div class="kpi-lbl">Bugün</div></div>
-      <div class="kpi-box" style="padding:9px;"><div class="kpi-val" style="font-size:16px; color:var(--success);">${b.monthCount} kişi</div><div class="kpi-lbl">Bu Ay</div></div>
-      <div class="kpi-box" style="padding:9px;"><div class="kpi-val" style="font-size:16px;">${b.allAppts.length}</div><div class="kpi-lbl">Toplam</div></div>
-    </div>
-    ${showPrices ? `
-      <div class="raks-card highlight" style="padding:10px 12px; margin-bottom:10px;">
-        <div style="font-size:12.5px; font-weight:700; color:var(--gold-bright);">Bugün Kazanç: ${b.todayRevenue} ₺ · Bu Ay: ${b.monthRevenue} ₺</div>
-        <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Tüm Zamanlar Toplam: ${b.allRevenue} ₺</div>
-      </div>
-    ` : ""}
-    <div class="chip-row" style="margin-bottom:10px;">
-      <button class="chip ${f === "TODAY" ? "active" : ""}" onclick="window.raksApp.setModalBarberFilter('${esc(staffId)}','TODAY')">Bugün (${b.todayCount})</button>
-      <button class="chip ${f === "MONTH" ? "active" : ""}" onclick="window.raksApp.setModalBarberFilter('${esc(staffId)}','MONTH')">Bu Ay (${b.monthCount})</button>
-      <button class="chip ${f === "ALL" ? "active" : ""}" onclick="window.raksApp.setModalBarberFilter('${esc(staffId)}','ALL')">Tümü (${b.allAppts.length})</button>
-    </div>
-    ${dayGroups.length === 0 ? `<p style="color:var(--text-muted); font-size:13px;">Bu dönem için kayıt yok.</p>` : dayGroups.map(([dIso, list], idx) => {
-      const dRev = list.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
-      return `
-        <details class="accordion-box" ${idx === 0 ? "open" : ""}>
-          <summary class="accordion-summary">
-            <strong style="color:#fff; font-size:13.5px;">📅 ${dIso === today ? "Bugün" : esc(dIso)} · ${list.length} kişi ${showPrices ? `· ${dRev} ₺` : ""}</strong>
-            <span style="color:var(--gold-bright);">▾</span>
-          </summary>
-          <div class="accordion-body">
-            ${list.slice().sort((x, y) => String(x.timeSlot).localeCompare(String(y.timeSlot))).map(a => renderApptDetailRowHtml(a, showPrices, false, `barber:${staffId}`)).join("")}
+  el.innerHTML = `
+    <div class="ledger-header">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+        <div style="flex:1; min-width:0;">
+          <h3 style="color:#fff; font-size:16.5px; font-family:'Playfair Display',serif; margin:0;">
+            ${forcedId ? "Performansım & Tıraş Defterim" : showPrices ? "Dükkan Performans, Tıraş Defteri & Ciro" : "Dükkan Performans & Tıraş Defteri"}
+          </h3>
+          <div style="font-size:11.5px; color:var(--gold-bright);">
+            ${showPrices ? "Saat saat müşteri takibi, fiyatlar ve aylık raporlar" : "Saat saat müşteri & berber tıraş takibi (Fiyatlar gizli)"}
           </div>
-        </details>
-      `;
-    }).join("")}
-  `);
-}
-
-function openDayDetailModal(dateIso) {
-  const showPrices = state.settings.showPrices !== false;
-  const staffFilter = state.analyticsStaffFilter;
-  const dayAppts = state.appointments
-    .filter(a => a.dateIso === dateIso && (a.status === "CONFIRMED" || a.status === "COMPLETED") && (!staffFilter || a.staffId === staffFilter))
-    .sort((x, y) => String(x.timeSlot).localeCompare(String(y.timeSlot)));
-  const totalRev = dayAppts.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
-  const byBarber = new Map();
-  dayAppts.forEach(a => {
-    const key = a.staffName || "Berber";
-    if (!byBarber.has(key)) byBarber.set(key, []);
-    byBarber.get(key).push(a);
-  });
-
-  openDynamicModal(`
-    <div class="modal-head">
-      <h3>📅 ${dateIso === todayIso() ? "Bugün" : esc(dateIso)}</h3>
-      <button class="close-btn" onclick="window.raksApp.closeDynamicModal()">&times;</button>
-    </div>
-    <p style="font-size:12.5px; color:var(--gold-bright); margin-bottom:10px;">
-      Toplam ${dayAppts.length} Müşteri ${showPrices ? `· ${totalRev} ₺` : ""}
-    </p>
-    ${Array.from(byBarber.entries()).map(([bName, list]) => {
-      const bRev = list.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
-      return `
-        <div class="contact-row">
-          <span>${esc(bName)}</span>
-          <strong>${list.length} kişi ${showPrices ? `· ${bRev} ₺` : ""}</strong>
         </div>
-      `;
-    }).join("")}
-    <div style="margin-top:10px;">
-      ${dayAppts.map(a => renderApptDetailRowHtml(a, showPrices, true, `day:${dateIso}`)).join("")}
-    </div>
-  `);
-}
-
-function openRevenueDetailModal() {
-  if (state.settings.showPrices === false) return;
-  const period = state.analyticsPeriod;
-  const today = todayIso();
-  const selectedDay = state.analyticsDayIso || today;
-  const selectedMonth = state.analyticsMonthPrefix || today.slice(0, 7);
-  const barberSummaries = buildBarberSummaries(period, selectedDay, selectedMonth);
-  const active = state.appointments.filter(a => {
-    if (a.status !== "CONFIRMED" && a.status !== "COMPLETED") return false;
-    if (period === "TODAY") return a.dateIso === today;
-    if (period === "DAY") return a.dateIso === selectedDay;
-    if (period === "MONTH") return (a.dateIso || "").startsWith(selectedMonth);
-    return true;
-  });
-  const totalRev = active.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
-  const doneRev = active.filter(a => !a.loyaltyRewardUsed && a.status === "COMPLETED").reduce((s, a) => s + Number(a.priceTl || 0), 0);
-  const pendRev = Math.max(0, totalRev - doneRev);
-
-  openDynamicModal(`
-    <div class="modal-head">
-      <h3>💰 Ciro & Kazanç Dökümü</h3>
-      <button class="close-btn" onclick="window.raksApp.closeDynamicModal()">&times;</button>
-    </div>
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
-      <div class="kpi-box" style="padding:10px;"><div class="kpi-val" style="color:var(--success);">${doneRev} ₺</div><div class="kpi-lbl">Tamamlanan</div></div>
-      <div class="kpi-box" style="padding:10px;"><div class="kpi-val">${pendRev} ₺</div><div class="kpi-lbl">Bekleyen</div></div>
-    </div>
-    <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Detay için berberin üzerine dokunun:</p>
-    ${barberSummaries.map(b => `
-      <div class="appt-card" style="cursor:pointer; margin-bottom:8px;" onclick="window.raksApp.openBarberDetailModal('${esc(b.staffId)}')">
-        <div class="appt-top">
-          <strong style="color:#fff;">${b.isAdmin ? "👑 " : ""}${esc(b.staffName)}</strong>
-          <strong style="color:var(--gold-bright);">${b.periodRevenue} ₺ ›</strong>
-        </div>
-        <div style="font-size:12px; color:var(--text-muted);">
-          Dönem: ${b.periodCount} kişi · Bugün: ${b.todayCount} (${b.todayRevenue} ₺) · Bu Ay: ${b.monthCount} (${b.monthRevenue} ₺)
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="btn btn-gold btn-sm" onclick="window.raksApp.openManualBookingModal('${esc(activeStaffFilter)}','${selectedDate}','')">+ Ekle</button>
+          <button class="close-btn" onclick="window.raksApp.closeFullLedgerModal()">&times;</button>
         </div>
       </div>
-    `).join("")}
-  `);
+      <div style="display:flex; gap:6px;">
+        ${tabs.map(([id, label]) => `
+          <button class="chip ${state.ledgerTab === id ? "active" : ""}" style="flex:1; text-align:center;" onclick="window.raksApp.setLedgerTab('${id}')">${label}</button>
+        `).join("")}
+      </div>
+    </div>
+    <div class="ledger-body">${bodyHtml}</div>
+  `;
 }
 
 function renderAdminServices() {
@@ -2263,7 +2375,7 @@ function closeDynamicModal() {
   document.getElementById("dynamic-modal").style.display = "none";
 }
 
-function buildManualSlotOptionsHtml(staffId, dateIso) {
+function buildManualSlotOptionsHtml(staffId, dateIso, prefSlot = "") {
   const occupied = new Map();
   state.appointments
     .filter(a => a.staffId === staffId && a.dateIso === dateIso && a.status === "CONFIRMED")
@@ -2278,13 +2390,13 @@ function buildManualSlotOptionsHtml(staffId, dateIso) {
     const occName = occupied.get(t);
     const blkReason = blocked.get(t);
     if (occName) {
-      return `<option value="${t}">${t} — Dolu (${esc(occName)})</option>`;
+      return `<option value="${t}" ${prefSlot === t ? "selected" : ""}>${t} — Dolu (${esc(occName)})</option>`;
     }
     if (blkReason) {
-      return `<option value="${t}">${t} — Mola/Kapalı</option>`;
+      return `<option value="${t}" ${prefSlot === t ? "selected" : ""}>${t} — Mola/Kapalı</option>`;
     }
-    const sel = !firstFreeSelected ? "selected" : "";
-    firstFreeSelected = true;
+    const sel = prefSlot ? (prefSlot === t ? "selected" : "") : (!firstFreeSelected ? "selected" : "");
+    if (!prefSlot && !firstFreeSelected) firstFreeSelected = true;
     return `<option value="${t}" ${sel}>${t} — Müsait</option>`;
   }).join("");
 }
@@ -2297,12 +2409,16 @@ function refreshManualBookingSlots() {
   slotEl.innerHTML = buildManualSlotOptionsHtml(staffEl.value, dateEl.value);
 }
 
-function openManualBookingModal(prefStaffId = "") {
+function openManualBookingModal(prefStaffId = "", prefDateIso = "", prefTimeSlot = "") {
   const activeServices = state.services.filter(x => x.active !== false);
   const activeStaff = state.staff.filter(x => x.active !== false);
-  const days = upcomingDays(7);
+  const baseDays = upcomingDays(7);
   const staffSel = prefStaffId || getCurrentStaffRecord()?.id || activeStaff[0]?.id || "";
-  const defaultDate = days[0]?.iso || todayIso();
+  const defaultDate = prefDateIso || baseDays[0]?.iso || todayIso();
+  const days = baseDays.some(d => d.iso === defaultDate)
+    ? baseDays
+    : [{ iso: defaultDate, short: formatDayHeaderTr(defaultDate) }, ...baseDays];
+  const isPastDay = defaultDate < todayIso();
 
   openDynamicModal(`
     <div class="modal-head"><h3>Manuel / Telefon Müşterisi</h3><button class="close-btn" onclick="window.raksApp.closeDynamicModal()">&times;</button></div>
@@ -2311,10 +2427,10 @@ function openManualBookingModal(prefStaffId = "") {
     <div class="form-group"><label>Hizmet</label><select id="man-svc" class="form-control">${activeServices.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${state.settings.showPrices !== false ? ` (${s.priceTl} ₺)` : ""}</option>`).join("")}</select></div>
     <div class="form-group"><label>Berber</label><select id="man-staff" class="form-control" onchange="window.raksApp.refreshManualBookingSlots()">${activeStaff.map(s => `<option value="${esc(s.id)}" ${s.id === staffSel ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>
     <div style="display:flex; gap:8px;">
-      <div class="form-group" style="flex:1;"><label>Gün</label><select id="man-date" class="form-control" onchange="window.raksApp.refreshManualBookingSlots()">${days.map(d => `<option value="${d.iso}">${esc(d.short)}</option>`).join("")}</select></div>
-      <div class="form-group" style="flex:1;"><label>Saat</label><select id="man-slot" class="form-control">${buildManualSlotOptionsHtml(staffSel, defaultDate)}</select></div>
+      <div class="form-group" style="flex:1;"><label>Gün</label><select id="man-date" class="form-control" onchange="window.raksApp.refreshManualBookingSlots()">${days.map(d => `<option value="${d.iso}" ${d.iso === defaultDate ? "selected" : ""}>${esc(d.short)}</option>`).join("")}</select></div>
+      <div class="form-group" style="flex:1;"><label>Saat</label><select id="man-slot" class="form-control">${buildManualSlotOptionsHtml(staffSel, defaultDate, prefTimeSlot)}</select></div>
     </div>
-    <div class="form-group"><label>Durum</label><select id="man-status" class="form-control"><option value="CONFIRMED">Onaylı (İleri Randevu)</option><option value="COMPLETED">Tamamlandı (Tıraş Oldu)</option></select></div>
+    <div class="form-group"><label>Durum</label><select id="man-status" class="form-control"><option value="CONFIRMED" ${!isPastDay ? "selected" : ""}>Onaylı (İleri Randevu)</option><option value="COMPLETED" ${isPastDay ? "selected" : ""}>Tamamlandı (Tıraş Oldu)</option></select></div>
     <button class="btn btn-gold" style="width:100%;" onclick="window.raksApp.submitManualBooking()">Kaydet</button>
   `);
 }
@@ -2836,6 +2952,9 @@ function renderAll() {
     renderBottomNav();
     renderAuthenticatedApp();
   }
+  if (state.ledgerOpen) {
+    renderFullLedgerModal();
+  }
 }
 
 // Public API for inline HTML event handlers
@@ -2896,30 +3015,45 @@ window.raksApp = {
   cancelAppointment: cancelAppointmentById,
   updateApptStatus(apptId, newStatus, modalTarget) {
     updateApptStatus(apptId, newStatus).then(() => {
-      if (typeof modalTarget === "string" && modalTarget.startsWith("barber:")) {
-        openBarberDetailModal(modalTarget.slice(7));
-      } else if (typeof modalTarget === "string" && modalTarget.startsWith("day:")) {
-        openDayDetailModal(modalTarget.slice(4));
+      if (modalTarget === "ledger") {
+        renderFullLedgerModal();
       }
     });
   },
   setPanelSubTab(t) { state.panelSubTab = t; renderAuthenticatedApp(); },
-  setAnalyticsPeriod(p) { state.analyticsPeriod = p; renderAuthenticatedApp(); },
-  setAnalyticsDay(d) { state.analyticsDayIso = d; renderAuthenticatedApp(); },
-  setAnalyticsMonth(m) { state.analyticsMonthPrefix = m; renderAuthenticatedApp(); },
-  setAnalyticsStaff(s) { state.analyticsStaffFilter = s; renderAuthenticatedApp(); },
-  toggleReportBarber(staffId) { state.expandedBarberIds[staffId] = !state.expandedBarberIds[staffId]; renderAuthenticatedApp(); },
-  toggleReportDay(dateIso) {
-    const today = todayIso();
-    const cur = state.expandedReportDays[dateIso] !== undefined ? state.expandedReportDays[dateIso] : (dateIso === today);
-    state.expandedReportDays[dateIso] = !cur;
-    renderAuthenticatedApp();
+  openFullLedgerModal,
+  closeFullLedgerModal,
+  setLedgerTab(tab) { state.ledgerTab = tab; renderFullLedgerModal(); },
+  shiftLedgerMonth(delta) {
+    state.ledgerMonth = shiftMonthPrefix(state.ledgerMonth || todayIso().slice(0, 7), delta);
+    renderFullLedgerModal();
   },
-  toggleRevenueExpand() { state.revenueExpanded = !state.revenueExpanded; renderAuthenticatedApp(); },
-  openBarberDetailModal,
-  setModalBarberFilter(staffId, filter) { state.modalBarberFilter = filter; openBarberDetailModal(staffId); },
-  openDayDetailModal,
-  openRevenueDetailModal,
+  selectLedgerDate(dateIso, syncMonth) {
+    state.ledgerSelectedDate = dateIso;
+    if (syncMonth) state.ledgerMonth = dateIso.slice(0, 7);
+    renderFullLedgerModal();
+  },
+  setLedgerStaffFilter(staffId) { state.ledgerStaffFilter = staffId; renderFullLedgerModal(); },
+  toggleLedgerAllHours(val) { state.ledgerShowAllHours = Boolean(val); renderFullLedgerModal(); },
+  toggleLedgerMonthlyDay(dateIso) {
+    state.ledgerExpandedMonthlyDay = state.ledgerExpandedMonthlyDay === dateIso ? "__none__" : dateIso;
+    renderFullLedgerModal();
+  },
+  toggleLedgerBarber(staffId) {
+    state.ledgerExpandedBarberId = state.ledgerExpandedBarberId === staffId ? "__none__" : staffId;
+    renderFullLedgerModal();
+  },
+  openDayFromMonthly(dateIso) {
+    state.ledgerSelectedDate = dateIso;
+    state.ledgerMonth = dateIso.slice(0, 7);
+    state.ledgerTab = "calendar";
+    renderFullLedgerModal();
+  },
+  filterBarberInCalendar(staffId) {
+    state.ledgerStaffFilter = staffId;
+    state.ledgerTab = "calendar";
+    renderFullLedgerModal();
+  },
   setBlockManageStaff(s) { state.blockManageStaffId = s; renderAuthenticatedApp(); },
   setBlockManageDate(d) { state.blockManageDateIso = d; renderAuthenticatedApp(); },
   toggleShowPrices,

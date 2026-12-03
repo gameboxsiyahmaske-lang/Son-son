@@ -681,6 +681,132 @@
       position: relative;
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
     }
+    .modal-overlay.fullscreen-overlay {
+      padding: 0;
+    }
+    .modal.modal-fullscreen {
+      max-width: 1040px;
+      width: 100%;
+      height: 100vh;
+      max-height: 100vh;
+      border-radius: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      border-left: none;
+      border-right: none;
+    }
+    @media (min-width: 768px) {
+      .modal-overlay.fullscreen-overlay { padding: 16px; }
+      .modal.modal-fullscreen {
+        height: 92vh;
+        max-height: 92vh;
+        border-radius: 22px;
+        border: 1px solid var(--gold);
+      }
+    }
+    .ledger-header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: calc(12px + var(--safe-top)) 16px 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .ledger-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px calc(24px + var(--safe-bottom));
+    }
+    .cal-weekdays, .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+    .cal-wd {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding-bottom: 4px;
+    }
+    .cal-cell {
+      height: 50px;
+      border-radius: 10px;
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      color: var(--text);
+      font-family: inherit;
+    }
+    .cal-cell.has-data {
+      background: var(--gold-soft);
+      border-color: rgba(216, 164, 68, 0.45);
+    }
+    .cal-cell.today {
+      border-color: var(--gold);
+      border-width: 1.5px;
+    }
+    .cal-cell.active {
+      background: var(--gold);
+      border-color: var(--gold-bright);
+      color: #120F0A;
+    }
+    .cal-day-num {
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .cal-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(216, 164, 68, 0.22);
+      color: var(--gold-bright);
+    }
+    .cal-cell.active .cal-badge {
+      background: rgba(18, 15, 10, 0.2);
+      color: #120F0A;
+    }
+    .slot-ledger-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .slot-ledger-row.done { border-color: rgba(52, 211, 153, 0.4); }
+    .slot-ledger-row.confirmed { border-color: rgba(216, 164, 68, 0.45); }
+    .slot-time-pill {
+      background: var(--gold-soft);
+      border: 1px solid rgba(216, 164, 68, 0.45);
+      color: var(--gold-bright);
+      font-weight: 800;
+      font-size: 12.5px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    .slot-ledger-empty {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: rgba(34, 29, 21, 0.55);
+      border: 1px dashed var(--border);
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
     .modal-head {
       display: flex;
       justify-content: space-between;
@@ -939,13 +1065,13 @@
         <div>
           <div class="platform-head">
             <div class="platform-icon">🤖</div>
-            <span class="badge badge-gold" id="card-apk-badge">v1.4 · APK</span>
+            <span class="badge badge-gold" id="card-apk-badge">v1.5 · APK</span>
           </div>
           <h3 id="card-apk-title">Android APK Doğrudan İndir</h3>
-          <p id="card-apk-notes">En güncel kesim istatistikleri, personel yönetimi ve anlık bildirimlerle donatılmış Android APK dosyasını hemen indirin.</p>
+          <p id="card-apk-notes">Tam pencere takvimli tıraş defteri, saatlik müşteri takibi ve anlık senkronizasyonla donatılmış güncel Android APK dosyasını hemen indirin.</p>
         </div>
         <a id="apk-download-link" href="./raks-berber.apk" download="raks-berber.apk" class="btn btn-gold" onclick="return window.raksApp?.startDirectApkDownload(event)">
-          APK Dosyasını İndir (v1.4) ⬇️
+          APK Dosyasını İndir (v1.5) ⬇️
         </a>
       </div>
 
@@ -1180,6 +1306,11 @@
   <!-- Dynamic Action Modal (Manual Booking, Edit Service/Staff, Blocks) -->
   <div class="modal-overlay" id="dynamic-modal">
     <div class="modal" id="dynamic-modal-body"></div>
+  </div>
+
+  <!-- Full-Screen Performance Calendar & Shave Ledger Window -->
+  <div class="modal-overlay fullscreen-overlay" id="ledger-modal">
+    <div class="modal modal-fullscreen" id="ledger-modal-body"></div>
   </div>
 
   <!-- Floating Toast Message -->

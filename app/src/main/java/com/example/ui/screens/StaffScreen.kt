@@ -179,6 +179,9 @@ fun StaffScreen(
     var showMySchedulePicker by remember { mutableStateOf(false) }
     var showNewStaffSchedulePicker by remember { mutableStateOf(false) }
     var showManualBookingDialog by remember { mutableStateOf(false) }
+    var manualPrefillStaffId by remember { mutableStateOf<String?>(null) }
+    var manualPrefillDateIso by remember { mutableStateOf<String?>(null) }
+    var manualPrefillTimeSlot by remember { mutableStateOf<String?>(null) }
     var editingScheduleForStaff by remember { mutableStateOf<StaffModel?>(null) }
     var editingDetailsForStaff by remember { mutableStateOf<StaffModel?>(null) }
     var managingLeaveForStaff by remember { mutableStateOf<StaffModel?>(null) }
@@ -688,8 +691,15 @@ fun StaffScreen(
                     allAppointments = allAppointments,
                     staffList = staffList,
                     showPrices = shopSettings?.showPrices ?: true,
+                    openTime = shopSettings?.openTime,
+                    closeTime = shopSettings?.closeTime,
                     adminEmails = shopSettings?.adminEmails.orEmpty(),
-                    onAddManualBooking = { showManualBookingDialog = true },
+                    onAddManualBooking = { staffId, dateIso, timeSlot ->
+                        manualPrefillStaffId = staffId
+                        manualPrefillDateIso = dateIso
+                        manualPrefillTimeSlot = timeSlot
+                        showManualBookingDialog = true
+                    },
                     onMarkCompleted = onMarkAppointmentCompleted
                 )
             }
@@ -704,7 +714,14 @@ fun StaffScreen(
                     staff = staff,
                     allAppointments = allAppointments,
                     showPrices = shopSettings?.showPrices ?: true,
-                    onAddManualCustomer = { showManualBookingDialog = true },
+                    openTime = shopSettings?.openTime,
+                    closeTime = shopSettings?.closeTime,
+                    onAddManualCustomer = { staffId, dateIso, timeSlot ->
+                        manualPrefillStaffId = staffId
+                        manualPrefillDateIso = dateIso
+                        manualPrefillTimeSlot = timeSlot
+                        showManualBookingDialog = true
+                    },
                     onMarkCompleted = onMarkAppointmentCompleted
                 )
 
@@ -1818,6 +1835,9 @@ fun StaffScreen(
             allAppointments = allAppointments,
             barberBlocks = barberBlocks,
             shopSettings = shopSettings,
+            initialStaffId = manualPrefillStaffId,
+            initialDateIso = manualPrefillDateIso,
+            initialTimeSlot = manualPrefillTimeSlot,
             onDismiss = { showManualBookingDialog = false },
             onConfirm = { name, phone, service, staff, dateIso, timeSlot, note, completedNow ->
                 onCreateManualBooking(

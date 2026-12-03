@@ -61,6 +61,9 @@ fun ManualBookingDialog(
     allAppointments: List<AppointmentModel>,
     barberBlocks: List<BarberBlockModel>,
     shopSettings: ShopSettingsModel?,
+    initialStaffId: String? = null,
+    initialDateIso: String? = null,
+    initialTimeSlot: String? = null,
     onDismiss: () -> Unit,
     onConfirm: (
         customerName: String,
@@ -83,28 +86,45 @@ fun ManualBookingDialog(
         }
     }
 
-    var selectedStaffId by remember(selectableStaff, currentStaffProfile) {
+    var selectedStaffId by remember(selectableStaff, currentStaffProfile, initialStaffId) {
+        val preferred = initialStaffId?.takeIf { id -> selectableStaff.any { it.id == id } }
         mutableStateOf(
-            currentStaffProfile?.takeIf { s -> selectableStaff.any { it.id == s.id } }?.id
+            preferred
+                ?: currentStaffProfile?.takeIf { s -> selectableStaff.any { it.id == s.id } }?.id
                 ?: selectableStaff.firstOrNull()?.id
                 ?: ""
         )
     }
-    var markAsCompletedNow by remember { mutableStateOf(false) }
+    val todayIso = remember { DateTimeUtils.todayIso() }
+    var markAsCompletedNow by remember(initialDateIso) {
+        mutableStateOf(!initialDateIso.isNullOrBlank() && initialDateIso < todayIso)
+    }
     var customerName by remember { mutableStateOf("") }
     var customerPhone by remember { mutableStateOf("") }
     var noteInput by remember { mutableStateOf("") }
     var selectedService by remember(services) { mutableStateOf(services.first()) }
 
-    val availableDays = remember(markAsCompletedNow) {
-        if (markAsCompletedNow) {
+    val availableDays = remember(markAsCompletedNow, initialDateIso) {
+        val base = if (markAsCompletedNow) {
             DateTimeUtils.recentDays(pastDays = 3, futureDays = 1).reversed()
         } else {
             DateTimeUtils.upcomingDays(7)
         }
+        if (!initialDateIso.isNullOrBlank() && base.none { it.dateIso == initialDateIso }) {
+            listOf(
+                com.example.util.DayOption(
+                    dateIso = initialDateIso,
+                    shortDayLabel = DateTimeUtils.formatDisplayDay(initialDateIso),
+                    dateLabel = initialDateIso.takeLast(5)
+                )
+            ) + base
+        } else {
+            base
+        }
     }
-    var selectedDateIso by remember(markAsCompletedNow) {
-        mutableStateOf(DateTimeUtils.todayIso())
+    var selectedDateIso by remember(markAsCompletedNow, initialDateIso) {
+        val validInitial = initialDateIso?.takeIf { d -> availableDays.any { it.dateIso == d } }
+        mutableStateOf(validInitial ?: DateTimeUtils.todayIso())
     }
 
     val slots = remember(shopSettings?.openTime, shopSettings?.closeTime) {
@@ -115,7 +135,7 @@ fun ManualBookingDialog(
         SimpleDateFormat("HH:mm", Locale.US).format(Date())
     }
 
-    var selectedTimeSlot by remember(selectedDateIso, selectedStaffId, markAsCompletedNow, slots) {
+    var selectedTimeSlot by remember(selectedDateIso, selectedStaffId, markAsCompletedNow, slots, initialTimeSlot) {
         val taken = allAppointments.filter {
             it.staffId == selectedStaffId &&
                 it.dateIso == selectedDateIso &&
@@ -125,7 +145,10 @@ fun ManualBookingDialog(
             it.staffId == selectedStaffId && it.dateIso == selectedDateIso
         }.map { it.timeSlot }.toSet()
 
-        val initialSlot = if (markAsCompletedNow) {
+        val initialMatches = initialTimeSlot?.takeIf {
+            it in slots && it !in taken && (markAsCompletedNow || (it !in blocked && !DateTimeUtils.isSlotPast(selectedDateIso, it)))
+        }
+        val initialSlot = initialMatches ?: if (markAsCompletedNow) {
             slots.lastOrNull { it <= nowHhMm && it !in taken }
                 ?: slots.firstOrNull { it !in taken }
                 ?: slots.firstOrNull()
