@@ -55,9 +55,10 @@ android {
       signingConfig = signingConfigs.getByName("debugConfig")
     }
     create("dist") {
-      initWith(getByName("debug"))
+      initWith(getByName("release"))
       isMinifyEnabled = true
       isShrinkResources = true
+      isDebuggable = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("debugConfig")
     }

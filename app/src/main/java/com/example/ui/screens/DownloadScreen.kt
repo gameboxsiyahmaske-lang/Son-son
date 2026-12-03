@@ -272,7 +272,7 @@ fun DownloadScreen(
             Text(
                 text = when (selectedQrMode) {
                     1 -> "iPhone kamerası bu koda tutulduğunda Safari'de doğrudan 'Ana Ekrana Ekle' kurulum penceresi açılır; iOS'ta APK ile birebir uygulama gibi çalışır."
-                    2 -> "Kamerayı bu koda tutan Android kullanıcıları en güncel Raks Berber APK dosyasını doğrudan telefonuna indirir."
+                    2 -> "Kamerayı bu koda tutan Android kullanıcıları en güncel Raks Berber APK dosyasını doğrudan telefonuna indirir.\n(Kurulumda Play Protect uyarısı çıkarsa: 'Daha fazla ayrıntı' ➔ 'Yine de yükle' seçeneğine dokunulur)."
                     else -> "Müşteriler kamerayı bu koda tuttuğunda Raks Berber Web App anında açılır."
                 },
                 style = MaterialTheme.typography.bodyMedium,

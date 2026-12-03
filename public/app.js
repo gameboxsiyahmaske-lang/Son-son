@@ -3134,7 +3134,7 @@ window.raksApp = {
     const hints = {
       webapp: "Müşteriniz kamerayı tuttuğunda Raks Berber Web App anında açılır.",
       ios: "iPhone kamerası bu koda tutulduğunda Safari'de 'Ana Ekrana Ekle' kurulum penceresi açılır; tam ekran iOS uygulaması gibi çalışır.",
-      apk: "Kamerayı bu koda tutan Android kullanıcıları en güncel Raks Berber APK dosyasını doğrudan indirir."
+      apk: "Kamerayı bu koda tutan Android kullanıcıları en güncel APK'yı doğrudan indirir. (Play Protect uyarısı verirse 'Daha fazla ayrıntı ➔ Yine de yükle' seçiniz)."
     };
     const hintEl = document.getElementById("qr-tab-hint");
     if (hintEl) hintEl.textContent = hints[mode] || hints.webapp;
@@ -3153,7 +3153,7 @@ window.raksApp = {
     const text = state.qrMode === "ios"
       ? `💈 Raks Berber iPhone (iOS) Uygulama Kurulumu:\n${url}\n(Safari ile açıp 'Ana Ekrana Ekle' diyerek uygulama olarak kurabilirsiniz)`
       : state.qrMode === "apk"
-      ? `💈 Raks Berber Güncel Android APK:\n${url}`
+      ? `💈 Raks Berber Güncel Android APK:\n${url}\n(Kurulumda 'Daha fazla ayrıntı ➔ Yine de yükle' seçiniz)`
       : `💈 Raks Berber Online Randevu & Web Uygulaması:\n${url}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   },
@@ -3173,7 +3173,7 @@ window.raksApp = {
       event.currentTarget.href = url;
       event.currentTarget.setAttribute("download", "raks-berber.apk");
     }
-    showToast("raks-berber.apk doğrudan indiriliyor...", "⬇️");
+    showToast("APK indiriliyor. Kurulumda: 'Daha fazla ayrıntı ➔ Yine de yükle' seçin.", "⬇️");
     return true;
   },
   triggerApkDownload() {
@@ -3185,10 +3185,69 @@ window.raksApp = {
     document.body.appendChild(a);
     a.click();
     setTimeout(() => a.remove(), 1000);
-    showToast("raks-berber.apk doğrudan indiriliyor...", "⬇️");
+    showToast("APK indiriliyor. Kurulumda: 'Daha fazla ayrıntı ➔ Yine de yükle' seçin.", "⬇️");
   },
-  notifyApkDownload() { showToast("raks-berber.apk doğrudan indiriliyor...", "⬇️"); }
+  notifyApkDownload() { showToast("APK indiriliyor. Kurulumda: 'Daha fazla ayrıntı ➔ Yine de yükle' seçin.", "⬇️"); },
+  async installPwaDirectly() {
+    if (deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice?.outcome === "accepted") {
+          showToast("Uygulama uyarısız kuruluyor... ✨");
+        }
+      } catch (_) {}
+      deferredInstallPrompt = null;
+      return;
+    }
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    if (isIos) {
+      window.raksApp.openIosInstallModal();
+      return;
+    }
+    openDynamicModal(`
+      <div class="modal-head">
+        <h3>📲 Uyarısız Doğrudan Kurulum</h3>
+        <button class="close-btn" onclick="window.raksApp.closeDynamicModal()">&times;</button>
+      </div>
+      <p style="font-size:13.5px; color:var(--text); line-height:1.5; margin-bottom:12px;">
+        Android (Chrome / Samsung) ve iPhone'da hiçbir Play Protect veya engelleme uyarısı olmadan uygulamayı anında ana ekranınıza kurmak için:
+      </p>
+      <div class="ios-step">
+        <div class="ios-step-num">1</div>
+        <div>
+          <h4>Tarayıcı Menüsünü Açın</h4>
+          <p>Chrome veya Samsung İnternet'te sağ üstteki <strong>üç nokta (⋮)</strong> simgesine dokunun.</p>
+        </div>
+      </div>
+      <div class="ios-step">
+        <div class="ios-step-num">2</div>
+        <div>
+          <h4>"Uygulamayı Yükle"ye Dokunun</h4>
+          <p>Menüdeki <strong>"Uygulamayı Yükle"</strong> (veya <strong>"Ana Ekrana Ekle"</strong>) seçeneğini seçin.</p>
+        </div>
+      </div>
+      <div class="ios-step">
+        <div class="ios-step-num">3</div>
+        <div>
+          <h4>Uyarısız & Güvenle Kullanın</h4>
+          <p>Uygulama APK ile birebir aynı özelliklerle, sıfır uyarı ve resmi lisansla telefonunuza kurulur.</p>
+        </div>
+      </div>
+      <button class="btn btn-gold" style="width:100%; margin-top:8px;" onclick="window.raksApp.closeDynamicModal()">Anladım ✨</button>
+    `);
+  }
 };
+
+let deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  showToast("Raks Berber uygulaması başarıyla kuruldu! ✨");
+});
 
 async function checkWebAppManifestUpdate(force = false) {
   const now = Date.now();
