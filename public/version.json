@@ -1,8 +1,8 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5",
+  "versionCode": 7,
+  "versionName": "1.6",
   "apkUrl": "https://son-son.raksberber.workers.dev/raks-berber.apk",
   "webAppUrl": "https://son-son.raksberber.workers.dev",
-  "releaseNotes": "Yeni sürüm (v1.5) hazır: Tam pencere takvimli tıraş defteri, saatlik müşteri takibi, günlük/aylık detaylı rapor ve fiyat gizleme uyumu.",
+  "releaseNotes": "v1.6 Güncellemesi: Güvenlik sertifikası ve Play Protect iyileştirmeleri, allowBackup kapalı, şifreli HTTPS ağ güvenlik politikası ve performans optimizasyonları.",
   "updatedAt": "2026-12-03"
 }
