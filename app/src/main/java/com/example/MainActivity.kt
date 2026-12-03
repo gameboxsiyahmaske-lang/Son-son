@@ -1054,9 +1054,6 @@ private fun RaksApp(
                                     onUpdateService = viewModel::updateService,
                                     onDeleteService = viewModel::deleteService,
                                     onUpdateLoyaltySettings = viewModel::updateLoyaltySettings,
-                                    onUpdateDownloadLinks = { page, apk, ios, code, name, notes ->
-                                        viewModel.updateDownloadLinks(page, apk, ios, code, name, notes)
-                                    },
                                     onCreateManualBooking = viewModel::createManualAppointment,
                                     onMarkAppointmentCompleted = { appt ->
                                         viewModel.updateAppointmentStatus(appt, AppointmentModel.STATUS_COMPLETED)

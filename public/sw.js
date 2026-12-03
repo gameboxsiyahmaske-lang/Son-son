@@ -1,4 +1,4 @@
-const CACHE_NAME = 'raks-berber-v6';
+const CACHE_NAME = 'raks-berber-v7';
 const STATIC_ASSETS = [
   './',
   './index.html',

@@ -46,8 +46,8 @@ const FIRESTORE_DB_ID = "ai-studio-android-sonkontr-cfdf16f6-c95b-486d-91a0-d18f
 const SHOP_ID = "raks_main";
 const DEFAULT_ADMINS = ["gameboxsiyahmaske@gmail.com", "sinasitokerr.is@gmail.com"];
 const DEFAULT_APK_URL = "https://son-son.raksberber.workers.dev/raks-berber.apk";
-const WEB_APP_VERSION_CODE = 4;
-const WEB_APP_VERSION_NAME = "1.3";
+const WEB_APP_VERSION_CODE = 5;
+const WEB_APP_VERSION_NAME = "1.4";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -139,6 +139,10 @@ const state = {
   analyticsDayIso: "",
   analyticsMonthPrefix: "",
   analyticsStaffFilter: "",
+  expandedBarberIds: {},
+  expandedReportDays: {},
+  revenueExpanded: false,
+  modalBarberFilter: "MONTH",
   blockManageStaffId: "",
   blockManageDateIso: "",
   qrMode: "webapp",
@@ -223,13 +227,13 @@ function getBaseUrl() {
 
 function getWebUrl() {
   const custom = (state.settings.downloadPageUrl || "").trim();
-  if (custom.startsWith("http")) return custom;
+  if (custom.startsWith("http") && !custom.toLowerCase().includes("raksberber.com")) return custom;
   return getBaseUrl();
 }
 
 function getIosUrl() {
   const custom = (state.settings.iosDownloadUrl || "").trim();
-  if (custom.startsWith("http")) return custom;
+  if (custom.startsWith("http") && !custom.toLowerCase().includes("raksberber.com")) return custom;
   return `${getBaseUrl()}?ios=1`;
 }
 
@@ -1514,17 +1518,117 @@ function renderAdminPanel() {
   `;
 }
 
+function isAdminBarberRecord(staffObj, staffName) {
+  const admins = (state.settings.adminEmails && state.settings.adminEmails.length)
+    ? state.settings.adminEmails.map(e => String(e || "").trim().toLowerCase()).filter(Boolean)
+    : DEFAULT_ADMINS;
+  const email = String(staffObj?.email || "").trim().toLowerCase();
+  return Boolean(
+    staffObj?.isOwnerAdmin ||
+    (email && admins.includes(email)) ||
+    String(staffName || "").toLowerCase().includes("yönetici")
+  );
+}
+
+function buildBarberSummaries(period, selectedDayIso, selectedMonthPrefix) {
+  const today = todayIso();
+  const currentMonth = today.slice(0, 7);
+  const allActive = state.appointments.filter(a => a.status === "CONFIRMED" || a.status === "COMPLETED");
+
+  const rosterMap = new Map();
+  state.staff.forEach(s => {
+    rosterMap.set(s.id, { staffId: s.id, staffName: s.name, isAdmin: isAdminBarberRecord(s, s.name) });
+  });
+  allActive.forEach(a => {
+    if (a.staffId && !rosterMap.has(a.staffId)) {
+      rosterMap.set(a.staffId, {
+        staffId: a.staffId,
+        staffName: a.staffName || "Berber",
+        isAdmin: isAdminBarberRecord(null, a.staffName)
+      });
+    }
+  });
+
+  return Array.from(rosterMap.values()).map(meta => {
+    const allForBarber = allActive.filter(a => a.staffId === meta.staffId);
+    const todayAppts = allForBarber.filter(a => a.dateIso === today);
+    const monthAppts = allForBarber.filter(a => (a.dateIso || "").startsWith(currentMonth));
+    const periodAppts = allForBarber.filter(a => {
+      if (period === "TODAY") return a.dateIso === today;
+      if (period === "DAY") return a.dateIso === selectedDayIso;
+      if (period === "MONTH") return (a.dateIso || "").startsWith(selectedMonthPrefix);
+      return true;
+    });
+    const sumRev = list => list.filter(a => !a.loyaltyRewardUsed).reduce((sum, a) => sum + Number(a.priceTl || 0), 0);
+    return {
+      ...meta,
+      todayAppts,
+      monthAppts,
+      periodAppts,
+      allAppts: allForBarber,
+      todayCount: todayAppts.length,
+      monthCount: monthAppts.length,
+      periodCount: periodAppts.length,
+      periodDone: periodAppts.filter(a => a.status === "COMPLETED").length,
+      periodManual: periodAppts.filter(a => a.bookingSource === "MANUAL").length,
+      todayRevenue: sumRev(todayAppts),
+      monthRevenue: sumRev(monthAppts),
+      periodRevenue: sumRev(periodAppts),
+      allRevenue: sumRev(allForBarber)
+    };
+  });
+}
+
+function renderApptDetailRowHtml(a, showPrices, showBarberName, modalTarget = "") {
+  const isDone = a.status === "COMPLETED";
+  const isManual = a.bookingSource === "MANUAL";
+  const subParts = [];
+  if (showBarberName) subParts.push(esc(a.staffName));
+  subParts.push(esc(a.serviceName));
+  if (showPrices) {
+    subParts.push(a.loyaltyRewardUsed ? "Ücretsiz Ödül" : `${Number(a.priceTl || 0)} ₺`);
+  } else if (a.loyaltyRewardUsed) {
+    subParts.push("Ücretsiz Ödül");
+  }
+  if (a.customerPhone) subParts.push(esc(a.customerPhone));
+
+  return `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid rgba(255,255,255,0.05);">
+      <div style="flex:1; min-width:0;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <strong style="color:#fff; font-size:13.5px;">${esc(a.timeSlot)} · ${esc(a.customerName)}</strong>
+          <span class="badge ${isManual ? "badge-gold" : "badge-open"}" style="font-size:10px; padding:2px 6px;">${isManual ? "Manuel" : "Uyg."}</span>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">${subParts.join(" · ")}</div>
+      </div>
+      <div>
+        ${isDone
+          ? `<span class="badge badge-open" style="font-size:10.5px;">Tamamlandı</span>`
+          : `<button class="btn btn-success btn-sm" onclick="window.raksApp.updateApptStatus('${esc(a.id)}','COMPLETED'${modalTarget ? `,'${esc(modalTarget)}'` : ""})">✓ Bitir</button>`
+        }
+      </div>
+    </div>
+  `;
+}
+
 function renderPerformanceReport(forcedStaffId) {
+  const showPrices = state.settings.showPrices !== false;
   const period = state.analyticsPeriod;
   const today = todayIso();
+  const currentMonth = today.slice(0, 7);
+  const selectedDay = state.analyticsDayIso || today;
   const days = recentAndUpcomingDays(14, 7);
-  const months = Array.from(new Set([today.slice(0, 7), ...state.appointments.map(a => (a.dateIso || "").slice(0, 7)).filter(x => x.length === 7)])).sort().reverse();
+  const months = Array.from(new Set([currentMonth, ...state.appointments.map(a => (a.dateIso || "").slice(0, 7)).filter(x => x.length === 7)])).sort().reverse();
+  const selectedMonth = state.analyticsMonthPrefix || months[0] || currentMonth;
+
+  const periodLabels = { TODAY: "Bugün", DAY: selectedDay, MONTH: selectedMonth, ALL: "Tümü" };
+  const periodLabel = periodLabels[period] || "Bugün";
 
   const staffFilter = forcedStaffId || state.analyticsStaffFilter;
   const periodScoped = state.appointments.filter(a => {
     if (period === "TODAY") return a.dateIso === today;
-    if (period === "DAY") return a.dateIso === state.analyticsDayIso;
-    if (period === "MONTH") return (a.dateIso || "").startsWith(state.analyticsMonthPrefix);
+    if (period === "DAY") return a.dateIso === selectedDay;
+    if (period === "MONTH") return (a.dateIso || "").startsWith(selectedMonth);
     return true;
   });
 
@@ -1535,12 +1639,42 @@ function renderPerformanceReport(forcedStaffId) {
   const appCount = activeOrDone.filter(a => a.bookingSource !== "MANUAL").length;
   const manualCount = activeOrDone.filter(a => a.bookingSource === "MANUAL").length;
   const revenue = activeOrDone.filter(a => !a.loyaltyRewardUsed).reduce((sum, a) => sum + Number(a.priceTl || 0), 0);
+  const doneRevenue = activeOrDone.filter(a => !a.loyaltyRewardUsed && a.status === "COMPLETED").reduce((sum, a) => sum + Number(a.priceTl || 0), 0);
+  const pendingRevenue = Math.max(0, revenue - doneRevenue);
+
+  const barberSummaries = buildBarberSummaries(period, selectedDay, selectedMonth);
+  const maxBarberCount = Math.max(1, ...barberSummaries.map(b => b.periodCount));
+
+  // Staff self quick today/month strip when forcedStaffId is set
+  const mySummary = forcedStaffId ? barberSummaries.find(b => b.staffId === forcedStaffId) : null;
+
+  // Group activeOrDone by dateIso descending
+  const dailyMap = new Map();
+  activeOrDone.forEach(a => {
+    const k = a.dateIso || today;
+    if (!dailyMap.has(k)) dailyMap.set(k, []);
+    dailyMap.get(k).push(a);
+  });
+  const dailyEntries = Array.from(dailyMap.entries()).sort((a, b) => b[0].localeCompare(a[0]));
 
   return `
     <div class="raks-card">
       <button class="btn btn-gold" style="width:100%; margin-bottom:12px;" onclick="window.raksApp.openManualBookingModal('${esc(forcedStaffId || "")}')">
         + Manuel / Telefon Müşterisi Ekle
       </button>
+
+      ${mySummary ? `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+          <div class="kpi-box" style="padding:10px;">
+            <div class="kpi-val" style="font-size:17px;">${mySummary.todayCount} kişi</div>
+            <div class="kpi-lbl">Bugün ${showPrices ? `· ${mySummary.todayRevenue} ₺` : ""}</div>
+          </div>
+          <div class="kpi-box" style="padding:10px;">
+            <div class="kpi-val" style="font-size:17px; color:var(--success);">${mySummary.monthCount} kişi</div>
+            <div class="kpi-lbl">Bu Ay ${showPrices ? `· ${mySummary.monthRevenue} ₺` : ""}</div>
+          </div>
+        </div>
+      ` : ""}
 
       <div class="chip-row" style="margin-bottom:10px;">
         ${[["TODAY","Bugün"],["DAY","Gün Seç"],["MONTH","Aylık"],["ALL","Tümü"]].map(([id,lbl]) =>
@@ -1551,7 +1685,7 @@ function renderPerformanceReport(forcedStaffId) {
       ${period === "DAY" ? `
         <div class="form-group">
           <select class="form-control" onchange="window.raksApp.setAnalyticsDay(this.value)">
-            ${days.map(d => `<option value="${d}" ${d === state.analyticsDayIso ? "selected" : ""}>${d}</option>`).join("")}
+            ${days.map(d => `<option value="${d}" ${d === selectedDay ? "selected" : ""}>${d}</option>`).join("")}
           </select>
         </div>
       ` : ""}
@@ -1559,48 +1693,307 @@ function renderPerformanceReport(forcedStaffId) {
       ${period === "MONTH" ? `
         <div class="form-group">
           <select class="form-control" onchange="window.raksApp.setAnalyticsMonth(this.value)">
-            ${months.map(m => `<option value="${m}" ${m === state.analyticsMonthPrefix ? "selected" : ""}>${m}</option>`).join("")}
+            ${months.map(m => `<option value="${m}" ${m === selectedMonth ? "selected" : ""}>${m}</option>`).join("")}
           </select>
         </div>
       ` : ""}
 
       ${!forcedStaffId ? `
         <div class="chip-row" style="margin-bottom:12px;">
-          <button class="chip ${!state.analyticsStaffFilter ? "active" : ""}" onclick="window.raksApp.setAnalyticsStaff('')">Tüm Personel</button>
-          ${state.staff.map(s => `<button class="chip ${state.analyticsStaffFilter === s.id ? "active" : ""}" onclick="window.raksApp.setAnalyticsStaff('${esc(s.id)}')">${esc(s.name)}</button>`).join("")}
+          <button class="chip ${!state.analyticsStaffFilter ? "active" : ""}" onclick="window.raksApp.setAnalyticsStaff('')">Tüm Kadro</button>
+          ${barberSummaries.map(b => `<button class="chip ${state.analyticsStaffFilter === b.staffId ? "active" : ""}" onclick="window.raksApp.setAnalyticsStaff('${esc(b.staffId)}')">${b.isAdmin ? "👑 " : ""}${esc(b.staffName)}</button>`).join("")}
         </div>
       ` : ""}
 
       <div class="kpi-grid">
         <div class="kpi-box"><div class="kpi-val">${activeOrDone.length}</div><div class="kpi-lbl">Toplam Tıraş</div></div>
-        <div class="kpi-box"><div class="kpi-val">${revenue} ₺</div><div class="kpi-lbl">Tahmini Ciro</div></div>
-        <div class="kpi-box"><div class="kpi-val">${doneCount}</div><div class="kpi-lbl">Tamamlanan</div></div>
+        <div class="kpi-box"><div class="kpi-val" style="color:var(--success);">${doneCount}</div><div class="kpi-lbl">Tamamlanan</div></div>
         <div class="kpi-box"><div class="kpi-val">${appCount} / ${manualCount}</div><div class="kpi-lbl">Uygulama / Manuel</div></div>
-        <div class="kpi-box"><div class="kpi-val">${cancelCount}</div><div class="kpi-lbl">İptal / Gelmedi</div></div>
+        <div class="kpi-box"><div class="kpi-val" style="color:var(--danger);">${cancelCount}</div><div class="kpi-lbl">İptal / Gelmedi</div></div>
       </div>
+
+      ${showPrices ? `
+        <div class="accordion-box" style="margin-top:12px; border-color:rgba(216,164,68,0.55); background:var(--gold-soft);">
+          <div class="accordion-summary" onclick="window.raksApp.toggleRevenueExpand()">
+            <div>
+              <strong style="color:#fff; font-size:14.5px;">💰 Tahmini Ciro (${esc(periodLabel)})</strong>
+              <div style="font-size:12px; color:var(--text-muted);">Detaylı kazanç dağılımı için dokunun</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <strong style="color:var(--gold-bright); font-size:18px;">${revenue} ₺</strong>
+              <span style="color:var(--gold-bright);">${state.revenueExpanded ? "▲" : "▼"}</span>
+            </div>
+          </div>
+          ${state.revenueExpanded ? `
+            <div class="accordion-body">
+              <div style="font-size:12.5px; color:var(--text); padding:8px 0;">
+                Tamamlanan: <strong style="color:var(--success);">${doneRevenue} ₺</strong> · Onaylı Bekleyen: <strong style="color:var(--gold-bright);">${pendingRevenue} ₺</strong>
+              </div>
+              ${!forcedStaffId ? barberSummaries.map(b => `
+                <div onclick="window.raksApp.openBarberDetailModal('${esc(b.staffId)}')" style="display:flex; justify-content:space-between; padding:6px 0; cursor:pointer; border-top:1px solid rgba(255,255,255,0.05);">
+                  <span style="font-size:13px; color:#fff;">${b.isAdmin ? "👑 " : ""}${esc(b.staffName)}</span>
+                  <span style="font-size:13px; font-weight:700; color:var(--gold-bright);">${b.periodCount} kişi · ${b.periodRevenue} ₺ ›</span>
+                </div>
+              `).join("") : ""}
+              ${!forcedStaffId ? `
+                <button class="btn btn-outline-gold btn-sm" style="width:100%; margin-top:8px;" onclick="window.raksApp.openRevenueDetailModal()">
+                  Ciro & Kazanç Penceresini Aç ↗
+                </button>
+              ` : ""}
+            </div>
+          ` : ""}
+        </div>
+      ` : ""}
     </div>
 
-    ${activeOrDone.length === 0 ? `<div class="raks-card" style="text-align:center; color:var(--text-muted);">Bu dönemde kayıt yok.</div>` : activeOrDone.slice().reverse().map(a => `
-      <div class="appt-card">
-        <div class="appt-top">
-          <div>
-            <strong style="color:#fff;">${esc(a.customerName)}</strong>
-            <div style="font-size:12px; color:var(--gold-bright);">${esc(a.dateIso)} · ${esc(a.timeSlot)} · ${esc(a.staffName)}</div>
+    ${!forcedStaffId && barberSummaries.length ? `
+      <div class="raks-card">
+        <h3 style="color:var(--gold-bright); font-size:16px; margin-bottom:10px;">
+          📊 Berber Bazlı Detaylı Performans (Yönetici Dahil)
+        </h3>
+        ${barberSummaries.map(b => {
+          const isExpanded = Boolean(state.expandedBarberIds[b.staffId]);
+          const pct = Math.round((b.periodCount / maxBarberCount) * 100);
+          const barberGrouped = new Map();
+          b.periodAppts.forEach(a => {
+            if (!barberGrouped.has(a.dateIso)) barberGrouped.set(a.dateIso, []);
+            barberGrouped.get(a.dateIso).push(a);
+          });
+          const barberDays = Array.from(barberGrouped.entries()).sort((x, y) => y[0].localeCompare(x[0]));
+
+          return `
+            <div class="accordion-box">
+              <div class="accordion-summary" onclick="window.raksApp.toggleReportBarber('${esc(b.staffId)}')">
+                <div style="flex:1; min-width:0;">
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <strong style="color:#fff; font-size:14.5px;">${esc(b.staffName)}</strong>
+                    ${b.isAdmin ? `<span class="badge badge-gold" style="font-size:10px;">👑 Yönetici</span>` : ""}
+                  </div>
+                  <div style="font-size:12px; color:var(--gold-bright); margin-top:3px;">
+                    Dönem: ${b.periodCount} kişi (${b.periodDone} bitti) ${showPrices ? `· ${b.periodRevenue} ₺` : ""}
+                  </div>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+                    <span class="badge badge-open" style="font-size:10.5px;">Bugün: ${b.todayCount} kişi${showPrices ? ` (${b.todayRevenue} ₺)` : ""}</span>
+                    <span class="badge badge-gold" style="font-size:10.5px;">Bu Ay: ${b.monthCount} kişi${showPrices ? ` (${b.monthRevenue} ₺)` : ""}</span>
+                  </div>
+                </div>
+                <span style="color:var(--gold-bright); font-size:14px;">${isExpanded ? "▲" : "▼"}</span>
+              </div>
+
+              <div style="padding:0 14px 10px;">
+                <div class="progress-track" style="margin-bottom:8px;">
+                  <div class="progress-fill" style="width:${pct}%;"></div>
+                </div>
+                <div style="display:flex; gap:8px;">
+                  <button class="btn btn-outline-gold btn-sm" style="flex:1;" onclick="window.raksApp.openBarberDetailModal('${esc(b.staffId)}')">
+                    Detay Penceresini Aç ↗
+                  </button>
+                  <button class="btn ${state.analyticsStaffFilter === b.staffId ? "btn-gold" : "btn-secondary"} btn-sm" onclick="window.raksApp.setAnalyticsStaff('${state.analyticsStaffFilter === b.staffId ? "" : esc(b.staffId)}')">
+                    ${state.analyticsStaffFilter === b.staffId ? "✓ Filtreli" : "Filtrele"}
+                  </button>
+                </div>
+              </div>
+
+              ${isExpanded ? `
+                <div class="accordion-body">
+                  ${barberDays.length === 0 ? `
+                    <p style="font-size:12.5px; color:var(--text-muted); padding-top:8px;">Bu dönemde kayıtlı tıraş yok. Tüm aylar için 'Detay Penceresini Aç' butonuna dokunun.</p>
+                  ` : barberDays.map(([dIso, list]) => {
+                    const dRev = list.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+                    return `
+                      <div style="margin-top:8px;">
+                        <div style="font-size:12px; font-weight:700; color:var(--gold-bright); margin-bottom:2px;">
+                          📅 ${esc(dIso)} · ${list.length} kişi ${showPrices ? `· ${dRev} ₺` : ""}
+                        </div>
+                        ${list.slice().sort((x, y) => String(x.timeSlot).localeCompare(String(y.timeSlot))).map(a => renderApptDetailRowHtml(a, showPrices, false)).join("")}
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }).join("")}
+      </div>
+    ` : ""}
+
+    <div class="raks-card">
+      <h3 style="color:var(--gold-bright); font-size:16px; margin-bottom:10px;">
+        📅 Günlük Tıraş & Müşteri Detayı (${dailyEntries.length} gün)
+      </h3>
+      ${dailyEntries.length === 0 ? `
+        <p style="text-align:center; color:var(--text-muted); font-size:13px;">Bu dönemde kayıt yok.</p>
+      ` : dailyEntries.map(([dIso, dayList]) => {
+        const isDayOpen = state.expandedReportDays[dIso] !== undefined ? state.expandedReportDays[dIso] : (dIso === today || dailyEntries.length === 1);
+        const dayRev = dayList.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+        const byBarberCounts = {};
+        dayList.forEach(a => {
+          const bn = a.staffName || "Berber";
+          byBarberCounts[bn] = (byBarberCounts[bn] || 0) + 1;
+        });
+        const breakdownStr = Object.entries(byBarberCounts).map(([k, v]) => `${k}: ${v} kişi`).join(" · ");
+
+        return `
+          <div class="accordion-box">
+            <div class="accordion-summary" onclick="window.raksApp.toggleReportDay('${esc(dIso)}')">
+              <div style="flex:1; min-width:0;">
+                <strong style="color:#fff; font-size:14px;">${dIso === today ? "Bugün" : esc(dIso)} · ${dayList.length} Kişi ${showPrices ? `· ${dayRev} ₺` : ""}</strong>
+                <div style="font-size:12px; color:var(--gold-bright); margin-top:2px;">${esc(breakdownStr)}</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); window.raksApp.openDayDetailModal('${esc(dIso)}')" title="Pencerede Aç">↗</button>
+                <span style="color:var(--gold-bright);">${isDayOpen ? "▲" : "▼"}</span>
+              </div>
+            </div>
+            ${isDayOpen ? `
+              <div class="accordion-body">
+                ${dayList.slice().sort((x, y) => String(x.timeSlot).localeCompare(String(y.timeSlot))).map(a => renderApptDetailRowHtml(a, showPrices, true)).join("")}
+              </div>
+            ` : ""}
           </div>
-          <span class="badge ${a.status === "COMPLETED" ? "badge-gold" : "badge-open"}">${a.status === "COMPLETED" ? "Tamamlandı" : "Onaylı"}</span>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function openBarberDetailModal(staffId) {
+  const showPrices = state.settings.showPrices !== false;
+  const period = state.analyticsPeriod;
+  const today = todayIso();
+  const currentMonth = today.slice(0, 7);
+  const selectedDay = state.analyticsDayIso || today;
+  const selectedMonth = state.analyticsMonthPrefix || currentMonth;
+  const b = buildBarberSummaries(period, selectedDay, selectedMonth).find(x => x.staffId === staffId);
+  if (!b) return;
+
+  const f = state.modalBarberFilter || "MONTH";
+  const scoped = f === "TODAY" ? b.todayAppts : f === "MONTH" ? b.monthAppts : b.allAppts;
+  const map = new Map();
+  scoped.forEach(a => {
+    if (!map.has(a.dateIso)) map.set(a.dateIso, []);
+    map.get(a.dateIso).push(a);
+  });
+  const dayGroups = Array.from(map.entries()).sort((x, y) => y[0].localeCompare(x[0]));
+
+  openDynamicModal(`
+    <div class="modal-head">
+      <h3>${b.isAdmin ? "👑 " : ""}${esc(b.staffName)}</h3>
+      <button class="close-btn" onclick="window.raksApp.closeDynamicModal()">&times;</button>
+    </div>
+    <p style="font-size:12px; color:var(--gold-bright); margin-bottom:12px;">
+      ${b.isAdmin ? "Yönetici Berber Tıraş & Müşteri Detayı" : "Personel Tıraş & Müşteri Detayı"}
+    </p>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px;">
+      <div class="kpi-box" style="padding:9px;"><div class="kpi-val" style="font-size:16px;">${b.todayCount} kişi</div><div class="kpi-lbl">Bugün</div></div>
+      <div class="kpi-box" style="padding:9px;"><div class="kpi-val" style="font-size:16px; color:var(--success);">${b.monthCount} kişi</div><div class="kpi-lbl">Bu Ay</div></div>
+      <div class="kpi-box" style="padding:9px;"><div class="kpi-val" style="font-size:16px;">${b.allAppts.length}</div><div class="kpi-lbl">Toplam</div></div>
+    </div>
+    ${showPrices ? `
+      <div class="raks-card highlight" style="padding:10px 12px; margin-bottom:10px;">
+        <div style="font-size:12.5px; font-weight:700; color:var(--gold-bright);">Bugün Kazanç: ${b.todayRevenue} ₺ · Bu Ay: ${b.monthRevenue} ₺</div>
+        <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Tüm Zamanlar Toplam: ${b.allRevenue} ₺</div>
+      </div>
+    ` : ""}
+    <div class="chip-row" style="margin-bottom:10px;">
+      <button class="chip ${f === "TODAY" ? "active" : ""}" onclick="window.raksApp.setModalBarberFilter('${esc(staffId)}','TODAY')">Bugün (${b.todayCount})</button>
+      <button class="chip ${f === "MONTH" ? "active" : ""}" onclick="window.raksApp.setModalBarberFilter('${esc(staffId)}','MONTH')">Bu Ay (${b.monthCount})</button>
+      <button class="chip ${f === "ALL" ? "active" : ""}" onclick="window.raksApp.setModalBarberFilter('${esc(staffId)}','ALL')">Tümü (${b.allAppts.length})</button>
+    </div>
+    ${dayGroups.length === 0 ? `<p style="color:var(--text-muted); font-size:13px;">Bu dönem için kayıt yok.</p>` : dayGroups.map(([dIso, list], idx) => {
+      const dRev = list.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+      return `
+        <details class="accordion-box" ${idx === 0 ? "open" : ""}>
+          <summary class="accordion-summary">
+            <strong style="color:#fff; font-size:13.5px;">📅 ${dIso === today ? "Bugün" : esc(dIso)} · ${list.length} kişi ${showPrices ? `· ${dRev} ₺` : ""}</strong>
+            <span style="color:var(--gold-bright);">▾</span>
+          </summary>
+          <div class="accordion-body">
+            ${list.slice().sort((x, y) => String(x.timeSlot).localeCompare(String(y.timeSlot))).map(a => renderApptDetailRowHtml(a, showPrices, false, `barber:${staffId}`)).join("")}
+          </div>
+        </details>
+      `;
+    }).join("")}
+  `);
+}
+
+function openDayDetailModal(dateIso) {
+  const showPrices = state.settings.showPrices !== false;
+  const staffFilter = state.analyticsStaffFilter;
+  const dayAppts = state.appointments
+    .filter(a => a.dateIso === dateIso && (a.status === "CONFIRMED" || a.status === "COMPLETED") && (!staffFilter || a.staffId === staffFilter))
+    .sort((x, y) => String(x.timeSlot).localeCompare(String(y.timeSlot)));
+  const totalRev = dayAppts.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+  const byBarber = new Map();
+  dayAppts.forEach(a => {
+    const key = a.staffName || "Berber";
+    if (!byBarber.has(key)) byBarber.set(key, []);
+    byBarber.get(key).push(a);
+  });
+
+  openDynamicModal(`
+    <div class="modal-head">
+      <h3>📅 ${dateIso === todayIso() ? "Bugün" : esc(dateIso)}</h3>
+      <button class="close-btn" onclick="window.raksApp.closeDynamicModal()">&times;</button>
+    </div>
+    <p style="font-size:12.5px; color:var(--gold-bright); margin-bottom:10px;">
+      Toplam ${dayAppts.length} Müşteri ${showPrices ? `· ${totalRev} ₺` : ""}
+    </p>
+    ${Array.from(byBarber.entries()).map(([bName, list]) => {
+      const bRev = list.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+      return `
+        <div class="contact-row">
+          <span>${esc(bName)}</span>
+          <strong>${list.length} kişi ${showPrices ? `· ${bRev} ₺` : ""}</strong>
         </div>
-        <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:8px;">
-          ${esc(a.serviceName)} · ${a.loyaltyRewardUsed ? "Ücretsiz Ödül" : `${Number(a.priceTl || 0)} ₺`} ${a.bookingSource === "MANUAL" ? "· 📞 Manuel" : ""}
-        </p>
-        ${a.status === "CONFIRMED" ? `
-          <div style="display:flex; gap:8px;">
-            <button class="btn btn-success btn-sm" onclick="window.raksApp.updateApptStatus('${esc(a.id)}','COMPLETED')">✓ Tamamlandı</button>
-            <button class="btn btn-secondary btn-sm" onclick="window.raksApp.updateApptStatus('${esc(a.id)}','NO_SHOW')">Gelmedi</button>
-          </div>
-        ` : ""}
+      `;
+    }).join("")}
+    <div style="margin-top:10px;">
+      ${dayAppts.map(a => renderApptDetailRowHtml(a, showPrices, true, `day:${dateIso}`)).join("")}
+    </div>
+  `);
+}
+
+function openRevenueDetailModal() {
+  if (state.settings.showPrices === false) return;
+  const period = state.analyticsPeriod;
+  const today = todayIso();
+  const selectedDay = state.analyticsDayIso || today;
+  const selectedMonth = state.analyticsMonthPrefix || today.slice(0, 7);
+  const barberSummaries = buildBarberSummaries(period, selectedDay, selectedMonth);
+  const active = state.appointments.filter(a => {
+    if (a.status !== "CONFIRMED" && a.status !== "COMPLETED") return false;
+    if (period === "TODAY") return a.dateIso === today;
+    if (period === "DAY") return a.dateIso === selectedDay;
+    if (period === "MONTH") return (a.dateIso || "").startsWith(selectedMonth);
+    return true;
+  });
+  const totalRev = active.filter(a => !a.loyaltyRewardUsed).reduce((s, a) => s + Number(a.priceTl || 0), 0);
+  const doneRev = active.filter(a => !a.loyaltyRewardUsed && a.status === "COMPLETED").reduce((s, a) => s + Number(a.priceTl || 0), 0);
+  const pendRev = Math.max(0, totalRev - doneRev);
+
+  openDynamicModal(`
+    <div class="modal-head">
+      <h3>💰 Ciro & Kazanç Dökümü</h3>
+      <button class="close-btn" onclick="window.raksApp.closeDynamicModal()">&times;</button>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+      <div class="kpi-box" style="padding:10px;"><div class="kpi-val" style="color:var(--success);">${doneRev} ₺</div><div class="kpi-lbl">Tamamlanan</div></div>
+      <div class="kpi-box" style="padding:10px;"><div class="kpi-val">${pendRev} ₺</div><div class="kpi-lbl">Bekleyen</div></div>
+    </div>
+    <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Detay için berberin üzerine dokunun:</p>
+    ${barberSummaries.map(b => `
+      <div class="appt-card" style="cursor:pointer; margin-bottom:8px;" onclick="window.raksApp.openBarberDetailModal('${esc(b.staffId)}')">
+        <div class="appt-top">
+          <strong style="color:#fff;">${b.isAdmin ? "👑 " : ""}${esc(b.staffName)}</strong>
+          <strong style="color:var(--gold-bright);">${b.periodRevenue} ₺ ›</strong>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted);">
+          Dönem: ${b.periodCount} kişi · Bugün: ${b.todayCount} (${b.todayRevenue} ₺) · Bu Ay: ${b.monthCount} (${b.monthRevenue} ₺)
+        </div>
       </div>
     `).join("")}
-  `;
+  `);
 }
 
 function renderAdminServices() {
@@ -1755,23 +2148,6 @@ function renderAdminSettings() {
       </div>
       <div class="form-group"><label>Ödül Başlığı</label><input id="set-loy-title" class="form-control" value="${esc(s.loyaltyRewardTitle || "")}" /></div>
       <button class="btn btn-outline-gold" style="width:100%;" onclick="window.raksApp.saveAdminLoyalty()">Sadakat Ayarlarını Kaydet</button>
-    </div>
-
-    <div class="raks-card">
-      <h3 style="color:var(--gold-bright); font-size:16px; margin-bottom:10px;">Web, APK & Sürüm Güncelleme Yönetimi</h3>
-      <div class="form-group"><label>Web App Sayfa Linki</label><input id="set-dl-page" class="form-control" value="${esc(s.downloadPageUrl || "https://son-son.raksberber.workers.dev")}" /></div>
-      <div class="form-group"><label>Android APK Linki</label><input id="set-dl-apk" class="form-control" value="${esc(s.apkDownloadUrl || DEFAULT_APK_URL)}" /></div>
-      <div class="form-group"><label>iOS PWA Linki</label><input id="set-dl-ios" class="form-control" value="${esc(s.iosDownloadUrl || "https://son-son.raksberber.workers.dev?ios=1")}" /></div>
-      <div style="display:flex; gap:10px;">
-        <div class="form-group" style="flex:1;"><label>Sürüm Kodu</label><input id="set-ver-code" type="number" class="form-control" value="${Number(s.latestVersionCode || WEB_APP_VERSION_CODE)}" /></div>
-        <div class="form-group" style="flex:1;"><label>Sürüm Adı</label><input id="set-ver-name" class="form-control" value="${esc(s.latestVersionName || WEB_APP_VERSION_NAME)}" /></div>
-      </div>
-      <div class="form-group"><label>Güncelleme Notu</label><input id="set-ver-notes" class="form-control" value="${esc(s.updateNotes || "")}" /></div>
-      <button class="btn btn-secondary" style="width:100%; margin-bottom:8px;" onclick="window.raksApp.saveAdminLinks()">Sürüm & Linkleri Kaydet</button>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-outline-gold btn-sm" style="flex:1;" onclick="window.raksApp.triggerTestUpdateBroadcast()">🧪 Test Güncellemesi Gönder (v9.9)</button>
-        <button class="btn btn-secondary btn-sm" style="flex:1;" onclick="window.raksApp.resetUpdateBroadcastToCurrent()">Normal Sürüme Dön (v${WEB_APP_VERSION_NAME})</button>
-      </div>
     </div>
 
     <div class="raks-card">
@@ -1932,7 +2308,7 @@ function openManualBookingModal(prefStaffId = "") {
     <div class="modal-head"><h3>Manuel / Telefon Müşterisi</h3><button class="close-btn" onclick="window.raksApp.closeDynamicModal()">&times;</button></div>
     <div class="form-group"><label>Müşteri Ad Soyad *</label><input id="man-name" class="form-control" placeholder="Örn: Mehmet Demir" /></div>
     <div class="form-group"><label>Telefon</label><input id="man-phone" class="form-control" placeholder="05xx xxx xx xx" /></div>
-    <div class="form-group"><label>Hizmet</label><select id="man-svc" class="form-control">${activeServices.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${s.priceTl} ₺)</option>`).join("")}</select></div>
+    <div class="form-group"><label>Hizmet</label><select id="man-svc" class="form-control">${activeServices.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${state.settings.showPrices !== false ? ` (${s.priceTl} ₺)` : ""}</option>`).join("")}</select></div>
     <div class="form-group"><label>Berber</label><select id="man-staff" class="form-control" onchange="window.raksApp.refreshManualBookingSlots()">${activeStaff.map(s => `<option value="${esc(s.id)}" ${s.id === staffSel ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>
     <div style="display:flex; gap:8px;">
       <div class="form-group" style="flex:1;"><label>Gün</label><select id="man-date" class="form-control" onchange="window.raksApp.refreshManualBookingSlots()">${days.map(d => `<option value="${d.iso}">${esc(d.short)}</option>`).join("")}</select></div>
@@ -2330,38 +2706,6 @@ async function saveAdminLoyalty() {
   }, "Sadakat ayarları kaydedildi!");
 }
 
-async function saveAdminLinks() {
-  const verCode = Math.max(1, Math.min(100000, parseInt(document.getElementById("set-ver-code")?.value || String(WEB_APP_VERSION_CODE), 10) || WEB_APP_VERSION_CODE));
-  const verName = (document.getElementById("set-ver-name")?.value || WEB_APP_VERSION_NAME).trim().slice(0, 20) || WEB_APP_VERSION_NAME;
-  const verNotes = (document.getElementById("set-ver-notes")?.value || "").trim().slice(0, 300);
-  await saveSettingsPatch({
-    downloadPageUrl: document.getElementById("set-dl-page").value.trim().slice(0, 300),
-    apkDownloadUrl: resolveDirectApkUrl(document.getElementById("set-dl-apk").value).slice(0, 300),
-    iosDownloadUrl: document.getElementById("set-dl-ios").value.trim().slice(0, 300),
-    latestVersionCode: verCode,
-    latestVersionName: verName,
-    updateNotes: verNotes
-  }, "Sürüm ve linkler kaydedildi!");
-}
-
-async function triggerTestUpdateBroadcast() {
-  await saveSettingsPatch({
-    apkDownloadUrl: getDefaultApkUrl(),
-    latestVersionCode: 99,
-    latestVersionName: "9.9-test",
-    updateNotes: "🧪 Test güncellemesi başarılı! APK açıldığında otomatik güncelleme penceresi çalışıyor."
-  }, "Test güncellemesi (v9.9-test) tüm cihazlara gönderildi! APK'yı açıp kontrol edebilirsiniz.");
-}
-
-async function resetUpdateBroadcastToCurrent() {
-  await saveSettingsPatch({
-    apkDownloadUrl: getDefaultApkUrl(),
-    latestVersionCode: WEB_APP_VERSION_CODE,
-    latestVersionName: WEB_APP_VERSION_NAME,
-    updateNotes: "Doğrudan APK indirme, Web App üzerinden otomatik sürüm kontrolü ve Web App ile tam çift yönlü canlı senkronizasyon."
-  }, `Normal sürüme (v${WEB_APP_VERSION_NAME}) dönüldü.`);
-}
-
 async function addAdminEmail(raw) {
   const email = (raw || "").trim().toLowerCase();
   if (!email.includes("@")) { showToast("Geçerli bir Gmail adresi yazın.", "⚠"); return; }
@@ -2461,8 +2805,14 @@ function populateWhatsAppModal() {
   document.getElementById("modal-selected-slot").value = TIME_SLOTS[2];
 }
 
+function getQrUrlForMode(mode = state.qrMode) {
+  if (mode === "ios") return getIosUrl();
+  if (mode === "apk") return getApkUrl();
+  return getWebUrl();
+}
+
 function renderActiveQr() {
-  const url = state.qrMode === "webapp" ? getWebUrl() : getApkUrl();
+  const url = getQrUrlForMode(state.qrMode);
   const box = document.getElementById("qr-code-box");
   box.innerHTML = "";
   document.getElementById("qr-target-url-text").textContent = url;
@@ -2544,20 +2894,37 @@ window.raksApp = {
     }
   },
   cancelAppointment: cancelAppointmentById,
-  updateApptStatus,
+  updateApptStatus(apptId, newStatus, modalTarget) {
+    updateApptStatus(apptId, newStatus).then(() => {
+      if (typeof modalTarget === "string" && modalTarget.startsWith("barber:")) {
+        openBarberDetailModal(modalTarget.slice(7));
+      } else if (typeof modalTarget === "string" && modalTarget.startsWith("day:")) {
+        openDayDetailModal(modalTarget.slice(4));
+      }
+    });
+  },
   setPanelSubTab(t) { state.panelSubTab = t; renderAuthenticatedApp(); },
   setAnalyticsPeriod(p) { state.analyticsPeriod = p; renderAuthenticatedApp(); },
   setAnalyticsDay(d) { state.analyticsDayIso = d; renderAuthenticatedApp(); },
   setAnalyticsMonth(m) { state.analyticsMonthPrefix = m; renderAuthenticatedApp(); },
   setAnalyticsStaff(s) { state.analyticsStaffFilter = s; renderAuthenticatedApp(); },
+  toggleReportBarber(staffId) { state.expandedBarberIds[staffId] = !state.expandedBarberIds[staffId]; renderAuthenticatedApp(); },
+  toggleReportDay(dateIso) {
+    const today = todayIso();
+    const cur = state.expandedReportDays[dateIso] !== undefined ? state.expandedReportDays[dateIso] : (dateIso === today);
+    state.expandedReportDays[dateIso] = !cur;
+    renderAuthenticatedApp();
+  },
+  toggleRevenueExpand() { state.revenueExpanded = !state.revenueExpanded; renderAuthenticatedApp(); },
+  openBarberDetailModal,
+  setModalBarberFilter(staffId, filter) { state.modalBarberFilter = filter; openBarberDetailModal(staffId); },
+  openDayDetailModal,
+  openRevenueDetailModal,
   setBlockManageStaff(s) { state.blockManageStaffId = s; renderAuthenticatedApp(); },
   setBlockManageDate(d) { state.blockManageDateIso = d; renderAuthenticatedApp(); },
   toggleShowPrices,
   saveAdminShopSettings,
   saveAdminLoyalty,
-  saveAdminLinks,
-  triggerTestUpdateBroadcast,
-  resetUpdateBroadcastToCurrent,
   addAdminEmail,
   removeAdminEmail,
   openManualBookingModal,
@@ -2621,22 +2988,26 @@ window.raksApp = {
   },
   closeIosInstallModal() { document.getElementById("ios-modal").style.display = "none"; },
   openQrModal(mode = "webapp") {
-    state.qrMode = mode;
     document.getElementById("qr-modal").style.display = "flex";
-    renderActiveQr();
+    window.raksApp.switchQrTab(mode);
   },
   closeQrModal() { document.getElementById("qr-modal").style.display = "none"; },
   switchQrTab(mode) {
     state.qrMode = mode;
-    document.getElementById("tab-qr-webapp").classList.toggle("active", mode === "webapp");
-    document.getElementById("tab-qr-apk").classList.toggle("active", mode === "apk");
-    document.getElementById("qr-tab-hint").textContent = mode === "webapp"
-      ? "Müşteriniz kamerayı tuttuğunda Web App açılır. iPhone'da Safari menüsünden 'Ana Ekrana Ekle' diyerek uygulama yapabilir."
-      : "Kamerayı bu koda tutan Android kullanıcıları en güncel Raks Berber APK dosyasını doğrudan indirir.";
+    document.getElementById("tab-qr-webapp")?.classList.toggle("active", mode === "webapp");
+    document.getElementById("tab-qr-ios")?.classList.toggle("active", mode === "ios");
+    document.getElementById("tab-qr-apk")?.classList.toggle("active", mode === "apk");
+    const hints = {
+      webapp: "Müşteriniz kamerayı tuttuğunda Raks Berber Web App anında açılır.",
+      ios: "iPhone kamerası bu koda tutulduğunda Safari'de 'Ana Ekrana Ekle' kurulum penceresi açılır; tam ekran iOS uygulaması gibi çalışır.",
+      apk: "Kamerayı bu koda tutan Android kullanıcıları en güncel Raks Berber APK dosyasını doğrudan indirir."
+    };
+    const hintEl = document.getElementById("qr-tab-hint");
+    if (hintEl) hintEl.textContent = hints[mode] || hints.webapp;
     renderActiveQr();
   },
   copyCurrentQrLink() {
-    const url = state.qrMode === "webapp" ? getWebUrl() : getApkUrl();
+    const url = getQrUrlForMode(state.qrMode);
     navigator.clipboard?.writeText(url).then(() => showToast("Bağlantı kopyalandı!")).catch(() => showToast(url));
   },
   copyLiveLink(type) {
@@ -2644,14 +3015,16 @@ window.raksApp = {
     navigator.clipboard?.writeText(url).then(() => showToast("Bağlantı kopyalandı!")).catch(() => showToast(url));
   },
   shareCurrentQrToWhatsapp() {
-    const url = state.qrMode === "webapp" ? getWebUrl() : getApkUrl();
-    const text = state.qrMode === "webapp"
-      ? `💈 Raks Berber Online Randevu & Web Uygulaması:\n${url}`
-      : `💈 Raks Berber Güncel Android APK:\n${url}`;
+    const url = getQrUrlForMode(state.qrMode);
+    const text = state.qrMode === "ios"
+      ? `💈 Raks Berber iPhone (iOS) Uygulama Kurulumu:\n${url}\n(Safari ile açıp 'Ana Ekrana Ekle' diyerek uygulama olarak kurabilirsiniz)`
+      : state.qrMode === "apk"
+      ? `💈 Raks Berber Güncel Android APK:\n${url}`
+      : `💈 Raks Berber Online Randevu & Web Uygulaması:\n${url}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   },
   shareCurrentQrNative() {
-    const url = state.qrMode === "webapp" ? getWebUrl() : getApkUrl();
+    const url = getQrUrlForMode(state.qrMode);
     if (navigator.share) navigator.share({ title: "Raks Berber", url }).catch(() => {});
     else window.raksApp.copyCurrentQrLink();
   },
@@ -2738,8 +3111,13 @@ onAuthStateChanged(auth, (user) => {
 // Handle URL query params (?ios=1, ?qr=1, ?apk=1)
 window.addEventListener("DOMContentLoaded", () => {
   const params = new URLSearchParams(window.location.search);
-  if (params.has("ios") || params.has("install")) setTimeout(() => window.raksApp.openIosInstallModal(), 350);
-  else if (params.has("qr")) setTimeout(() => window.raksApp.openQrModal("webapp"), 350);
-  else if (params.has("apk")) setTimeout(() => window.raksApp.openQrModal("apk"), 350);
+  const isStandalone = Boolean(window.navigator.standalone || window.matchMedia?.("(display-mode: standalone)").matches);
+  if ((params.has("ios") || params.has("install")) && !isStandalone) {
+    setTimeout(() => window.raksApp.openIosInstallModal(), 350);
+  } else if (params.has("qr")) {
+    setTimeout(() => window.raksApp.openQrModal("webapp"), 350);
+  } else if (params.has("apk")) {
+    setTimeout(() => window.raksApp.openQrModal("apk"), 350);
+  }
   renderAll();
 });

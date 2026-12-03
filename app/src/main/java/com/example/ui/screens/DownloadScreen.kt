@@ -80,7 +80,7 @@ fun DownloadScreen(
         } else {
             "https://$trimmed"
         }
-        return fullUrl
+        return if (fullUrl.contains("raksberber.com", ignoreCase = true)) "" else fullUrl
     }
 
     val defaultWebUrl = BarberCatalog.WEB_APP_URL
@@ -93,8 +93,12 @@ fun DownloadScreen(
     )
     val iosUrl = normalizeWebUrl(shopSettings?.iosDownloadUrl.orEmpty()).ifBlank { BarberCatalog.IOS_PWA_URL }
 
-    var selectedQrMode by remember { mutableStateOf(0) } // 0: Web App & iOS, 1: Android APK
-    val qrContentUrl = if (selectedQrMode == 0) pageUrl else apkUrl
+    var selectedQrMode by remember { mutableStateOf(0) } // 0: Web App, 1: iPhone / iOS, 2: Android APK
+    val qrContentUrl = when (selectedQrMode) {
+        1 -> iosUrl
+        2 -> apkUrl
+        else -> pageUrl
+    }
 
     val qrBitmap = remember(qrContentUrl) {
         QrCodeGenerator.generateQrBitmap(qrContentUrl, sizePx = 560)
@@ -205,24 +209,26 @@ fun DownloadScreen(
                 testTag = "btn_check_webapp_update"
             )
 
-            // QR Mode Selector Tabs
+            // QR Mode Selector Tabs (Web App, iPhone iOS, Android APK)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
                     onClick = { selectedQrMode = 0 },
                     shape = RoundedCornerShape(12.dp),
                     color = if (selectedQrMode == 0) palette.accent else palette.card,
                     border = BorderStroke(1.dp, if (selectedQrMode == 0) palette.accentBright else palette.border),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("qr_tab_webapp")
                 ) {
                     Text(
-                        text = "🌐 Web App & iOS QR",
+                        text = "🌐 Web App",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = if (selectedQrMode == 0) Color(0xFF120F0A) else palette.textPrimary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(vertical = 10.dp)
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
                     )
                 }
 
@@ -231,23 +237,43 @@ fun DownloadScreen(
                     shape = RoundedCornerShape(12.dp),
                     color = if (selectedQrMode == 1) palette.accent else palette.card,
                     border = BorderStroke(1.dp, if (selectedQrMode == 1) palette.accentBright else palette.border),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("qr_tab_ios")
                 ) {
                     Text(
-                        text = "🤖 Android APK QR",
+                        text = "🍏 iPhone / iOS",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = if (selectedQrMode == 1) Color(0xFF120F0A) else palette.textPrimary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(vertical = 10.dp)
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
+                    )
+                }
+
+                Surface(
+                    onClick = { selectedQrMode = 2 },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selectedQrMode == 2) palette.accent else palette.card,
+                    border = BorderStroke(1.dp, if (selectedQrMode == 2) palette.accentBright else palette.border),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("qr_tab_apk")
+                ) {
+                    Text(
+                        text = "🤖 Android APK",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = if (selectedQrMode == 2) Color(0xFF120F0A) else palette.textPrimary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
                     )
                 }
             }
 
             Text(
-                text = if (selectedQrMode == 0) {
-                    "Müşteriler kamerayı bu koda tuttuğunda Web App anında açılır. iPhone kullanıcıları Safari'de 'Ana Ekrana Ekle' diyerek yerli uygulama gibi kurabilir."
-                } else {
-                    "Kamerayı bu koda tutan Android kullanıcıları en güncel Raks Berber APK dosyasını doğrudan telefonuna indirir."
+                text = when (selectedQrMode) {
+                    1 -> "iPhone kamerası bu koda tutulduğunda Safari'de doğrudan 'Ana Ekrana Ekle' kurulum penceresi açılır; iOS'ta APK ile birebir uygulama gibi çalışır."
+                    2 -> "Kamerayı bu koda tutan Android kullanıcıları en güncel Raks Berber APK dosyasını doğrudan telefonuna indirir."
+                    else -> "Müşteriler kamerayı bu koda tuttuğunda Raks Berber Web App anında açılır."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = palette.textSecondary,
@@ -291,7 +317,11 @@ fun DownloadScreen(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (selectedQrMode == 0) "RAKS BERBER · WEB APP & İPHONE QR" else "RAKS BERBER · ANDROID APK QR",
+                        text = when (selectedQrMode) {
+                            1 -> "RAKS BERBER · İPHONE / İOS QR"
+                            2 -> "RAKS BERBER · ANDROID APK QR"
+                            else -> "RAKS BERBER · WEB APP QR"
+                        },
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = Color.Black
                     )
@@ -319,10 +349,10 @@ fun DownloadScreen(
             RaksSecondaryButton(
                 text = "WhatsApp ile Müşteriye Paylaş",
                 onClick = {
-                    val shareText = if (selectedQrMode == 0) {
-                        "💈 Raks Berber Online Randevu & Web Uygulaması:\n$qrContentUrl\n(iPhone ve tüm telefonlarda anında açılır, Safari'den 'Ana Ekrana Ekle' yapabilirsiniz)"
-                    } else {
-                        "💈 Raks Berber Güncel Android APK İndirme Bağlantısı:\n$qrContentUrl"
+                    val shareText = when (selectedQrMode) {
+                        1 -> "💈 Raks Berber iPhone (iOS) Uygulama Kurulumu:\n$qrContentUrl\n(Safari ile açıp 'Ana Ekrana Ekle' diyerek tam ekran uygulama olarak kurabilirsiniz)"
+                        2 -> "💈 Raks Berber Güncel Android APK İndirme Bağlantısı:\n$qrContentUrl"
+                        else -> "💈 Raks Berber Online Randevu & Web Uygulaması:\n$qrContentUrl"
                     }
                     val sendIntent = Intent(Intent.ACTION_VIEW).apply {
                         data = Uri.parse("https://wa.me/?text=${Uri.encode(shareText)}")
@@ -411,12 +441,12 @@ fun DownloadScreen(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "Telefona Güncelleme Nasıl Gönderilir?",
+                            text = "Otomatik Senkronizasyon & Güncelleme",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.textPrimary
                         )
                         Text(
-                            text = "Yeni APK dosyasını doğrudan kendi telefonunuza yüklediğinizde veriler silinmeden uygulamanız güncellenir. Müşterilerin ve personelin telefonlarına otomatik güncelleme uyarısı gitmesi için yeni APK'yı indirme linkinize yükleyip Yönetici Paneli'nden yeni sürüm kodunu kaydetmeniz yeterlidir.",
+                            text = "Mobil uygulama her açıldığında Web App üzerindeki sürüm bilgisini otomatik kontrol eder; yeni APK yayınlandığında güncelleme bildirimi otomatik görünür ve tüm randevular anlık eşzamanlanır.",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.textSecondary
                         )

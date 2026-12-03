@@ -80,7 +80,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.BuildConfig
 import com.example.data.model.BarberCatalog
 import com.example.data.model.ServiceItem
 import com.example.data.remote.AppointmentModel
@@ -137,7 +136,6 @@ fun StaffScreen(
     onUpdateService: (serviceId: String, name: String, subtitle: String, durationMinutes: Int, priceTl: Int, active: Boolean) -> Unit,
     onDeleteService: (serviceId: String) -> Unit,
     onUpdateLoyaltySettings: (enabled: Boolean, pointsPerVisit: Long, targetPoints: Long, rewardTitle: String, rewardNote: String) -> Unit,
-    onUpdateDownloadLinks: (pageUrl: String, apkUrl: String, iosUrl: String, latestVersionCode: Long, latestVersionName: String, updateNotes: String) -> Unit,
     onCreateManualBooking: (customerName: String, customerPhone: String, service: ServiceItem, staff: StaffModel, dateIso: String, timeSlot: String, note: String, markAsCompletedNow: Boolean, onSuccess: () -> Unit) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
     onMarkAppointmentCompleted: (AppointmentModel) -> Unit = {},
     onToggleFavoriteStaff: (StaffModel) -> Unit,
@@ -160,20 +158,6 @@ fun StaffScreen(
     var announcementInput by remember { mutableStateOf(shopSettings?.announcement.orEmpty()) }
     var shopOpenInput by remember { mutableStateOf(shopSettings?.shopOpen ?: true) }
     var newAdminEmailInput by remember { mutableStateOf("") }
-    var downloadPageUrlInput by remember { mutableStateOf(shopSettings?.downloadPageUrl.orEmpty()) }
-    var apkDownloadUrlInput by remember { mutableStateOf(shopSettings?.apkDownloadUrl.orEmpty()) }
-    var iosDownloadUrlInput by remember { mutableStateOf(shopSettings?.iosDownloadUrl.orEmpty()) }
-    var latestVersionCodeInput by remember {
-        mutableStateOf(
-            (shopSettings?.latestVersionCode ?: BuildConfig.VERSION_CODE.toLong()).toString()
-        )
-    }
-    var latestVersionNameInput by remember {
-        mutableStateOf(
-            shopSettings?.latestVersionName?.ifBlank { BuildConfig.VERSION_NAME } ?: BuildConfig.VERSION_NAME
-        )
-    }
-    var updateNotesInput by remember { mutableStateOf(shopSettings?.updateNotes.orEmpty()) }
 
     // New staff form state
     var newName by remember { mutableStateOf("") }
@@ -209,13 +193,7 @@ fun StaffScreen(
         shopSettings?.shopAddress,
         shopSettings?.openTime,
         shopSettings?.closeTime,
-        shopSettings?.workingDays,
-        shopSettings?.downloadPageUrl,
-        shopSettings?.apkDownloadUrl,
-        shopSettings?.iosDownloadUrl,
-        shopSettings?.latestVersionCode,
-        shopSettings?.latestVersionName,
-        shopSettings?.updateNotes
+        shopSettings?.workingDays
     ) {
         if (shopSettings != null) {
             announcementInput = shopSettings.announcement
@@ -224,12 +202,6 @@ fun StaffScreen(
             openTimeInput = shopSettings.openTime
             closeTimeInput = shopSettings.closeTime
             workingDaysInput = shopSettings.workingDays.ifBlank { "Her Gün" }
-            downloadPageUrlInput = shopSettings.downloadPageUrl
-            apkDownloadUrlInput = shopSettings.apkDownloadUrl
-            iosDownloadUrlInput = shopSettings.iosDownloadUrl
-            latestVersionCodeInput = shopSettings.latestVersionCode.toString()
-            latestVersionNameInput = shopSettings.latestVersionName
-            updateNotesInput = shopSettings.updateNotes
         }
     }
 
@@ -690,215 +662,6 @@ fun StaffScreen(
                 }
 
                 // ==============================================================
-                // 2B. ADMIN EXCLUSIVE: UYGULAMA İNDİRME & QR LİNKLERİ
-                // ==============================================================
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RaksSectionLabel(text = "Uygulama İndirme & QR Linkleri")
-                    RaksCard(contentPadding = PaddingValues(14.dp)) {
-                        Text(
-                            text = "Hazırladığınız indirme sayfasını (ör. Vercel/Netlify/alan adınız) ve Android APK / iOS linklerini buradan tanımlayın; QR kod otomatik güncellenir.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textSecondary
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        OutlinedTextField(
-                            value = downloadPageUrlInput,
-                            onValueChange = { downloadPageUrlInput = it },
-                            label = { Text("İndirme Sayfası Linki (QR Koda İşlenir)") },
-                            placeholder = { Text("https://raksberber.com/indir") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Uri,
-                                imeAction = ImeAction.Next
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = palette.accent,
-                                unfocusedBorderColor = palette.border,
-                                focusedContainerColor = palette.cardAlt,
-                                unfocusedContainerColor = palette.card,
-                                focusedTextColor = palette.textPrimary,
-                                unfocusedTextColor = palette.textPrimary
-                            ),
-                            modifier = Modifier.fillMaxWidth().testTag("download_page_url_input")
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        OutlinedTextField(
-                            value = apkDownloadUrlInput,
-                            onValueChange = { apkDownloadUrlInput = it },
-                            label = { Text("Doğrudan Android APK Linki (İsteğe Bağlı)") },
-                            placeholder = { Text("https://.../raks-berber.apk") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Uri,
-                                imeAction = ImeAction.Next
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = palette.accent,
-                                unfocusedBorderColor = palette.border,
-                                focusedContainerColor = palette.cardAlt,
-                                unfocusedContainerColor = palette.card,
-                                focusedTextColor = palette.textPrimary,
-                                unfocusedTextColor = palette.textPrimary
-                            ),
-                            modifier = Modifier.fillMaxWidth().testTag("apk_download_url_input")
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        OutlinedTextField(
-                            value = iosDownloadUrlInput,
-                            onValueChange = { iosDownloadUrlInput = it },
-                            label = { Text("iOS / iPhone İndirme Linki (İsteğe Bağlı)") },
-                            placeholder = { Text("https://apps.apple.com/...") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Uri,
-                                imeAction = ImeAction.Done
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = palette.accent,
-                                unfocusedBorderColor = palette.border,
-                                focusedContainerColor = palette.cardAlt,
-                                unfocusedContainerColor = palette.card,
-                                focusedTextColor = palette.textPrimary,
-                                unfocusedTextColor = palette.textPrimary
-                            ),
-                            modifier = Modifier.fillMaxWidth().testTag("ios_download_url_input")
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = latestVersionCodeInput,
-                                onValueChange = { latestVersionCodeInput = it.filter { ch -> ch.isDigit() } },
-                                label = { Text("Sürüm Kodu (Şu an: ${BuildConfig.VERSION_CODE})") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = palette.accent,
-                                    unfocusedBorderColor = palette.border,
-                                    focusedContainerColor = palette.cardAlt,
-                                    unfocusedContainerColor = palette.card,
-                                    focusedTextColor = palette.textPrimary,
-                                    unfocusedTextColor = palette.textPrimary
-                                ),
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = latestVersionNameInput,
-                                onValueChange = { latestVersionNameInput = it },
-                                label = { Text("Sürüm Adı") },
-                                placeholder = { Text("1.2") },
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = palette.accent,
-                                    unfocusedBorderColor = palette.border,
-                                    focusedContainerColor = palette.cardAlt,
-                                    unfocusedContainerColor = palette.card,
-                                    focusedTextColor = palette.textPrimary,
-                                    unfocusedTextColor = palette.textPrimary
-                                ),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        OutlinedTextField(
-                            value = updateNotesInput,
-                            onValueChange = { updateNotesInput = it },
-                            label = { Text("Güncelleme Notu (Kullanıcılara Gösterilir)") },
-                            placeholder = { Text("Örn: Yeni performans ekranı ve hız iyileştirmeleri") },
-                            maxLines = 2,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = palette.accent,
-                                unfocusedBorderColor = palette.border,
-                                focusedContainerColor = palette.cardAlt,
-                                unfocusedContainerColor = palette.card,
-                                focusedTextColor = palette.textPrimary,
-                                unfocusedTextColor = palette.textPrimary
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        RaksPrimaryButton(
-                            text = "Sürüm, QR & İndirme Linklerini Kaydet",
-                            onClick = {
-                                val parsedCode = latestVersionCodeInput.toLongOrNull()
-                                    ?: BuildConfig.VERSION_CODE.toLong()
-                                onUpdateDownloadLinks(
-                                    downloadPageUrlInput,
-                                    apkDownloadUrlInput,
-                                    iosDownloadUrlInput,
-                                    parsedCode,
-                                    latestVersionNameInput,
-                                    updateNotesInput
-                                )
-                            },
-                            testTag = "save_download_links_button"
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            RaksSecondaryButton(
-                                text = "🧪 Test Güncellemesi (v99)",
-                                onClick = {
-                                    onUpdateDownloadLinks(
-                                        downloadPageUrlInput,
-                                        apkDownloadUrlInput,
-                                        iosDownloadUrlInput,
-                                        99L,
-                                        "9.9-test",
-                                        "🧪 Test güncellemesi başarılı! Otomatik APK güncelleme penceresi çalışıyor."
-                                    )
-                                },
-                                borderColor = palette.accentBright,
-                                textColor = palette.accentBright,
-                                modifier = Modifier.weight(1f),
-                                testTag = "trigger_test_update_button"
-                            )
-                            RaksSecondaryButton(
-                                text = "Normal Sürüme Dön",
-                                onClick = {
-                                    onUpdateDownloadLinks(
-                                        downloadPageUrlInput,
-                                        apkDownloadUrlInput,
-                                        iosDownloadUrlInput,
-                                        BuildConfig.VERSION_CODE.toLong(),
-                                        BuildConfig.VERSION_NAME,
-                                        "Doğrudan APK indirme ve tam canlı senkronizasyon."
-                                    )
-                                },
-                                borderColor = palette.border,
-                                textColor = palette.textSecondary,
-                                modifier = Modifier.weight(1f),
-                                testTag = "reset_test_update_button"
-                            )
-                        }
-                    }
-                }
-
-                // ==============================================================
                 // 2C. ADMIN EXCLUSIVE: HİZMETLER & FİYAT GİZLEME
                 // ==============================================================
                 AdminServicesAndPricingSection(
@@ -924,6 +687,8 @@ fun StaffScreen(
                 AdminAnalyticsSummarySection(
                     allAppointments = allAppointments,
                     staffList = staffList,
+                    showPrices = shopSettings?.showPrices ?: true,
+                    adminEmails = shopSettings?.adminEmails.orEmpty(),
                     onAddManualBooking = { showManualBookingDialog = true },
                     onMarkCompleted = onMarkAppointmentCompleted
                 )
@@ -938,6 +703,7 @@ fun StaffScreen(
                 StaffPerformanceReportSection(
                     staff = staff,
                     allAppointments = allAppointments,
+                    showPrices = shopSettings?.showPrices ?: true,
                     onAddManualCustomer = { showManualBookingDialog = true },
                     onMarkCompleted = onMarkAppointmentCompleted
                 )

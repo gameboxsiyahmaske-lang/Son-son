@@ -1,6 +1,8 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,13 +11,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -24,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +62,7 @@ private enum class StaffReportPeriod(val label: String) {
 fun StaffPerformanceReportSection(
     staff: StaffModel,
     allAppointments: List<AppointmentModel>,
+    showPrices: Boolean = true,
     onAddManualCustomer: () -> Unit,
     onMarkCompleted: (AppointmentModel) -> Unit
 ) {
@@ -66,6 +77,24 @@ fun StaffPerformanceReportSection(
             .sortedByDescending { it.startEpochMillis }
     }
 
+    val myActiveOrDone = remember(myAppointments) {
+        myAppointments.filter {
+            it.status == AppointmentModel.STATUS_COMPLETED || it.status == AppointmentModel.STATUS_CONFIRMED
+        }
+    }
+    val todayTotalCount = remember(myActiveOrDone, todayIso) {
+        myActiveOrDone.count { it.dateIso == todayIso }
+    }
+    val monthTotalCount = remember(myActiveOrDone, currentMonth) {
+        myActiveOrDone.count { it.dateIso.startsWith(currentMonth) }
+    }
+    val todayRevenueTl = remember(myActiveOrDone, todayIso) {
+        myActiveOrDone.filter { it.dateIso == todayIso && !it.loyaltyRewardUsed }.sumOf { it.priceTl }
+    }
+    val monthRevenueTl = remember(myActiveOrDone, currentMonth) {
+        myActiveOrDone.filter { it.dateIso.startsWith(currentMonth) && !it.loyaltyRewardUsed }.sumOf { it.priceTl }
+    }
+
     val availableMonths = remember(myAppointments, currentMonth) {
         (listOf(currentMonth) + myAppointments.map { it.dateIso.take(7) }.filter { it.length == 7 })
             .distinct()
@@ -75,6 +104,11 @@ fun StaffPerformanceReportSection(
     var period by remember { mutableStateOf(StaffReportPeriod.TODAY) }
     var selectedDayIso by remember { mutableStateOf(todayIso) }
     var selectedMonthPrefix by remember(availableMonths) { mutableStateOf(availableMonths.first()) }
+    var expandedDayIso by remember(period, selectedDayIso) {
+        mutableStateOf<String?>(if (period == StaffReportPeriod.DAY) selectedDayIso else todayIso)
+    }
+    var earningsExpanded by remember { mutableStateOf(false) }
+    var modalDayIso by remember { mutableStateOf<String?>(null) }
 
     val scopedAppointments = remember(myAppointments, period, todayIso, selectedDayIso, selectedMonthPrefix) {
         when (period) {
@@ -124,7 +158,42 @@ fun StaffPerformanceReportSection(
                 testTag = "staff_add_manual_booking_button"
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Quick Today & This Month Summary Strip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.cardAlt,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = if (showPrices) "Bugün: $todayTotalCount kişi · $todayRevenueTl ₺" else "Bugün: $todayTotalCount kişi",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = palette.accentBright,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.cardAlt,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = if (showPrices) "Bu Ay: $monthTotalCount kişi · $monthRevenueTl ₺" else "Bu Ay: $monthTotalCount kişi",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = palette.success,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -158,7 +227,10 @@ fun StaffPerformanceReportSection(
                         }
                         FilterChip(
                             selected = selectedDayIso == day.dateIso,
-                            onClick = { selectedDayIso = day.dateIso },
+                            onClick = {
+                                selectedDayIso = day.dateIso
+                                expandedDayIso = day.dateIso
+                            },
                             label = {
                                 Text(
                                     if (dayCount > 0) "${day.shortDayLabel} ${day.dateLabel} ($dayCount)"
@@ -203,8 +275,8 @@ fun StaffPerformanceReportSection(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 StaffStatMiniCard(
-                    label = "Toplam Kişi",
-                    value = "${activeOrCompleted.size}",
+                    label = "Seçili Dönem",
+                    value = "${activeOrCompleted.size} kişi",
                     accent = palette.accentBright,
                     modifier = Modifier.weight(1f)
                 )
@@ -214,20 +286,93 @@ fun StaffPerformanceReportSection(
                     accent = palette.success,
                     modifier = Modifier.weight(1f)
                 )
-                StaffStatMiniCard(
-                    label = "Tutar",
-                    value = "$totalRevenueTl ₺",
-                    accent = palette.accent,
-                    modifier = Modifier.weight(1f)
-                )
+                if (showPrices) {
+                    StaffStatMiniCard(
+                        label = "Tutar",
+                        value = "$totalRevenueTl ₺",
+                        accent = palette.accent,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    StaffStatMiniCard(
+                        label = "Bekleyen",
+                        value = "$confirmedCount",
+                        accent = palette.accent,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            if (showPrices) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.accentSoft,
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { earningsExpanded = !earningsExpanded }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Payments,
+                                    contentDescription = null,
+                                    tint = palette.accentBright,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Kazanç Detayım (${period.label}): $totalRevenueTl ₺",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.accentBright
+                                )
+                            }
+                            Icon(
+                                imageVector = if (earningsExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                                contentDescription = "Kazanç detayını aç/kapat",
+                                tint = palette.accentBright,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        AnimatedVisibility(visible = earningsExpanded) {
+                            val doneRev = activeOrCompleted.filter { !it.loyaltyRewardUsed && it.status == AppointmentModel.STATUS_COMPLETED }.sumOf { it.priceTl }
+                            val pendingRev = (totalRevenueTl - doneRev).coerceAtLeast(0L)
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                HorizontalDivider(color = palette.accent.copy(alpha = 0.25f))
+                                Text(
+                                    text = "Tamamlanan Tıraşlar: $doneRev ₺ · Onaylı Bekleyen: $pendingRev ₺",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = "Bugün Toplam: $todayRevenueTl ₺ · Bu Ay Toplam: $monthRevenueTl ₺",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = palette.accentSoft,
-                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.4f)),
+                color = palette.cardAlt,
+                border = BorderStroke(1.dp, palette.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -249,100 +394,75 @@ fun StaffPerformanceReportSection(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     groupedByDay.forEach { (dateIso, dayAppts) ->
+                        val isDayExpanded = expandedDayIso == dateIso || groupedByDay.size == 1
                         val dayRevenue = dayAppts.filter { !it.loyaltyRewardUsed }.sumOf { it.priceTl }
+
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = palette.cardAlt,
-                            border = BorderStroke(1.dp, palette.border),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isDayExpanded) palette.accent.copy(alpha = 0.55f) else palette.border
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            expandedDayIso = if (expandedDayIso == dateIso) null else dateIso
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = DateTimeUtils.formatDisplayDay(dateIso),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = palette.textPrimary
-                                    )
-                                    Text(
-                                        text = "${dayAppts.size} Kişi · $dayRevenue ₺",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = palette.accentBright
-                                    )
-                                }
-                                HorizontalDivider(color = palette.border)
-                                dayAppts.sortedBy { it.timeSlot }.forEach { appt ->
-                                    val isDone = appt.status == AppointmentModel.STATUS_COMPLETED
-                                    val isManual = appt.bookingSource == AppointmentModel.SOURCE_MANUAL
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Text(
-                                                    text = "${appt.timeSlot} · ${appt.customerName}",
-                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                    color = palette.textPrimary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f, fill = false)
-                                                )
-                                                Surface(
-                                                    shape = RoundedCornerShape(4.dp),
-                                                    color = if (isManual) palette.accentSoft else palette.card
-                                                ) {
-                                                    Text(
-                                                        text = if (isManual) "Manuel" else "Uyg.",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = if (isManual) palette.accentBright else palette.textSecondary,
-                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                                    )
-                                                }
-                                            }
-                                            Text(
-                                                text = "${appt.serviceName} · ${appt.priceTl} ₺" +
-                                                    if (!appt.customerPhone.isNullOrBlank()) " · ${appt.customerPhone}" else "",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = palette.textSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = DateTimeUtils.formatDisplayDay(dateIso),
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.textPrimary
+                                        )
+                                        Text(
+                                            text = if (showPrices) "${dayAppts.size} Kişi · $dayRevenue ₺" else "${dayAppts.size} Kişi",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.accentBright
+                                        )
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { modalDayIso = dateIso },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.OpenInNew,
+                                                contentDescription = "Günü pencerede aç",
+                                                tint = palette.accentBright,
+                                                modifier = Modifier.size(16.dp)
                                             )
                                         }
-                                        if (isDone) {
-                                            Surface(
-                                                shape = RoundedCornerShape(50),
-                                                color = palette.successSoft
-                                            ) {
-                                                Text(
-                                                    text = "Kesti",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = palette.success,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                                )
-                                            }
-                                        } else {
-                                            IconButton(
-                                                onClick = { onMarkCompleted(appt) },
-                                                modifier = Modifier.size(34.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.CheckCircle,
-                                                    contentDescription = "Tamamlandı olarak işaretle",
-                                                    tint = palette.accentBright,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
+                                        Icon(
+                                            imageVector = if (isDayExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                                            contentDescription = if (isDayExpanded) "Daralt" else "Genişlet",
+                                            tint = palette.accent
+                                        )
+                                    }
+                                }
+
+                                AnimatedVisibility(visible = isDayExpanded) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        HorizontalDivider(color = palette.border)
+                                        dayAppts.sortedBy { it.timeSlot }.forEach { appt ->
+                                            StaffAppointmentDetailRow(
+                                                appt = appt,
+                                                showPrices = showPrices,
+                                                onMarkCompleted = onMarkCompleted
+                                            )
                                         }
                                     }
                                 }
@@ -350,6 +470,140 @@ fun StaffPerformanceReportSection(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (modalDayIso != null) {
+        val targetDate = modalDayIso!!
+        val modalAppts = myActiveOrDone.filter { it.dateIso == targetDate }.sortedBy { it.timeSlot }
+        val dayRev = modalAppts.filter { !it.loyaltyRewardUsed }.sumOf { it.priceTl }
+        AlertDialog(
+            onDismissRequest = { modalDayIso = null },
+            containerColor = palette.card,
+            title = {
+                Column {
+                    Text(
+                        text = "${staff.name} — ${DateTimeUtils.formatDisplayDay(targetDate)}",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = if (showPrices) "${modalAppts.size} Kişi · $dayRev ₺" else "${modalAppts.size} Kişi",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.accentBright
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    modalAppts.forEach { appt ->
+                        StaffAppointmentDetailRow(
+                            appt = appt,
+                            showPrices = showPrices,
+                            onMarkCompleted = onMarkCompleted
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { modalDayIso = null }) {
+                    Text("Kapat", color = palette.accentBright, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun StaffAppointmentDetailRow(
+    appt: AppointmentModel,
+    showPrices: Boolean,
+    onMarkCompleted: (AppointmentModel) -> Unit
+) {
+    val palette = RaksDesign.palette
+    val isDone = appt.status == AppointmentModel.STATUS_COMPLETED
+    val isManual = appt.bookingSource == AppointmentModel.SOURCE_MANUAL
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "${appt.timeSlot} · ${appt.customerName}",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = if (isManual) palette.accentSoft else palette.card
+                ) {
+                    Text(
+                        text = if (isManual) "Manuel" else "Uyg.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isManual) palette.accentBright else palette.textSecondary,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                }
+            }
+            val subText = buildString {
+                append(appt.serviceName)
+                if (showPrices) {
+                    append(" · ")
+                    append(if (appt.loyaltyRewardUsed) "Ücretsiz Ödül" else "${appt.priceTl} ₺")
+                } else if (appt.loyaltyRewardUsed) {
+                    append(" · Ücretsiz Ödül")
+                }
+                if (!appt.customerPhone.isNullOrBlank()) {
+                    append(" · ${appt.customerPhone}")
+                }
+            }
+            Text(
+                text = subText,
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (isDone) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = palette.successSoft
+            ) {
+                Text(
+                    text = "Kesti",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = palette.success,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        } else {
+            IconButton(
+                onClick = { onMarkCompleted(appt) },
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.CheckCircle,
+                    contentDescription = "Tamamlandı olarak işaretle",
+                    tint = palette.accentBright,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }

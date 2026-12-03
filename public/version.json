@@ -1,8 +1,8 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3",
+  "versionCode": 5,
+  "versionName": "1.4",
   "apkUrl": "https://son-son.raksberber.workers.dev/raks-berber.apk",
   "webAppUrl": "https://son-son.raksberber.workers.dev",
-  "releaseNotes": "Yeni sürüm (v1.3) hazır: Doğrudan APK indirme, Web App üzerinden otomatik sürüm kontrolü ve tek tıkla güncelleme testi eklendi.",
+  "releaseNotes": "Yeni sürüm (v1.4) hazır: Yönetici dahil berber bazlı açılır pencereli tıraş raporu, günlük/aylık detaylar, iOS & QR iyileştirmeleri.",
   "updatedAt": "2026-12-03"
 }
