@@ -45,7 +45,7 @@ const firebaseConfig = {
 const FIRESTORE_DB_ID = "ai-studio-android-sonkontr-cfdf16f6-c95b-486d-91a0-d18f39f58565";
 const SHOP_ID = "raks_main";
 const DEFAULT_ADMINS = ["gameboxsiyahmaske@gmail.com", "sinasitokerr.is@gmail.com"];
-const DEFAULT_APK_URL = "https://github.com/gameboxsiyahmaske-lang/Son-kontrol-/releases/latest/download/raks-berber.apk";
+const DEFAULT_APK_URL = "https://son-son.raksberber.workers.dev/raks-berber.apk";
 const WEB_APP_VERSION_CODE = 3;
 const WEB_APP_VERSION_NAME = "1.2";
 
@@ -233,15 +233,25 @@ function getIosUrl() {
   return `${getBaseUrl()}?ios=1`;
 }
 
+function getDefaultApkUrl() {
+  if (window.location.origin && window.location.origin !== "null" && window.location.protocol.startsWith("http")) {
+    return `${getBaseUrl()}/raks-berber.apk`;
+  }
+  return DEFAULT_APK_URL;
+}
+
 function resolveDirectApkUrl(raw) {
   const cleaned = String(raw || "").trim();
-  if (!cleaned) return DEFAULT_APK_URL;
+  const fallback = getDefaultApkUrl();
+  if (!cleaned) return fallback;
   const noSlash = cleaned.replace(/\/+$/, "");
-  if (noSlash.endsWith("/releases/latest")) {
-    return `${noSlash}/download/raks-berber.apk`;
-  }
-  if (noSlash.endsWith("/releases")) {
-    return `${noSlash}/latest/download/raks-berber.apk`;
+  const lower = noSlash.toLowerCase();
+  if (
+    lower.includes("github.com/gameboxsiyahmaske-lang/son-kontrol-") ||
+    lower.endsWith("/releases/latest") ||
+    lower.endsWith("/releases")
+  ) {
+    return fallback;
   }
   return cleaned;
 }
@@ -251,7 +261,7 @@ function getApkUrl() {
   const custom = (state.settings.apkDownloadUrl || "").trim();
   if (custom.startsWith("http")) return resolveDirectApkUrl(custom);
   if (manifestUrl.startsWith("http")) return resolveDirectApkUrl(manifestUrl);
-  return DEFAULT_APK_URL;
+  return getDefaultApkUrl();
 }
 
 function showToast(msg, icon = "✓") {

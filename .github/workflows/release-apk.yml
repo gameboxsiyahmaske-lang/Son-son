@@ -35,14 +35,14 @@ jobs:
             base64 -d debug.keystore.base64 > debug.keystore
           fi
 
-      - name: Build Debug APK
+      - name: Build Direct Distribution APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDist --no-daemon
 
       - name: Prepare raks-berber.apk asset
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk raks-berber.apk
+          cp app/build/outputs/apk/dist/app-dist.apk raks-berber.apk
           ls -lh raks-berber.apk
 
       - name: Publish Direct APK to Latest GitHub Release

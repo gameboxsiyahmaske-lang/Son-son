@@ -92,7 +92,7 @@ object BarberCatalog {
     const val GOOGLE_REVIEW_URL = "https://share.google/rGoFyVa5z8Xfqah2l"
     const val WEB_APP_URL = "https://son-son.raksberber.workers.dev"
     const val VERSION_MANIFEST_URL = "https://son-son.raksberber.workers.dev/version.json"
-    const val APK_DOWNLOAD_URL = "https://github.com/gameboxsiyahmaske-lang/Son-kontrol-/releases/latest/download/raks-berber.apk"
+    const val APK_DOWNLOAD_URL = "https://son-son.raksberber.workers.dev/raks-berber.apk"
     const val IOS_PWA_URL = "https://son-son.raksberber.workers.dev?ios=1"
 
     fun resolveDirectApkUrl(raw: String?): String {
@@ -104,8 +104,12 @@ object BarberCatalog {
             "https://$trimmed"
         }
         val clean = withScheme.trimEnd('/')
-        return if (clean.endsWith("/releases/latest") || clean.endsWith("/releases")) {
-            "https://github.com/gameboxsiyahmaske-lang/Son-kontrol-/releases/latest/download/raks-berber.apk"
+        return if (
+            clean.contains("github.com/gameboxsiyahmaske-lang/Son-kontrol-", ignoreCase = true) ||
+            clean.endsWith("/releases/latest") ||
+            clean.endsWith("/releases")
+        ) {
+            APK_DOWNLOAD_URL
         } else {
             withScheme
         }
