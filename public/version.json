@@ -1,8 +1,8 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
+  "versionCode": 8,
+  "versionName": "1.7",
   "apkUrl": "https://son-son.raksberber.workers.dev/raks-berber.apk",
   "webAppUrl": "https://son-son.raksberber.workers.dev",
-  "releaseNotes": "v1.6 Güncellemesi: Güvenlik sertifikası ve Play Protect iyileştirmeleri, allowBackup kapalı, şifreli HTTPS ağ güvenlik politikası ve performans optimizasyonları.",
+  "releaseNotes": "v1.7 Güncellemesi: Resmi Üretim Release Keystore (CN=Raks Berber) sertifikası ile imzalanmış güvenli dağıtım sürümü.",
   "updatedAt": "2026-12-03"
 }
