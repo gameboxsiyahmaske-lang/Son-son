@@ -1,0 +1,391 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email_verified == true &&
+          (
+            (
+              exists(/databases/$(database)/documents/shop_settings/raks_main) &&
+              'adminEmails' in get(/databases/$(database)/documents/shop_settings/raks_main).data &&
+              get(/databases/$(database)/documents/shop_settings/raks_main).data.adminEmails is list &&
+              get(/databases/$(database)/documents/shop_settings/raks_main).data.adminEmails.size() > 0
+            )
+            ? (request.auth.token.email.lower() in get(/databases/$(database)/documents/shop_settings/raks_main).data.adminEmails)
+            : (
+                request.auth.token.email.lower() == 'sinasitokerr.is@gmail.com' ||
+                request.auth.token.email.lower() == 'gameboxsiyahmaske@gmail.com'
+              )
+          )
+        )
+      );
+    }
+
+    function isAssignedStaff(staffId) {
+      return isSignedIn() &&
+        staffId is string &&
+        isValidId(staffId) &&
+        exists(/databases/$(database)/documents/staff/$(staffId)) &&
+        'email' in get(/databases/$(database)/documents/staff/$(staffId)).data &&
+        'email' in request.auth.token &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        get(/databases/$(database)/documents/staff/$(staffId)).data.email.lower() == request.auth.token.email.lower();
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() <= 80 &&
+             data.preferredHairStyle is string && data.preferredHairStyle.size() >= 1 && data.preferredHairStyle.size() <= 40 &&
+             data.preferredBeardStyle is string && data.preferredBeardStyle.size() >= 1 && data.preferredBeardStyle.size() <= 40 &&
+             data.visitCount is int && data.visitCount >= 0 && data.visitCount <= 100000 &&
+             (!('loyaltyPoints' in data) || (data.loyaltyPoints is int && data.loyaltyPoints >= 0 && data.loyaltyPoints <= 1000000)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             (!('favoriteStaffId' in data) || (data.favoriteStaffId is string && data.favoriteStaffId.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStaff(data) {
+      return data.shopId == 'raks_main' &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.role is string && data.role.size() >= 1 && data.role.size() <= 60 &&
+             data.workingHours is string && data.workingHours.size() >= 3 && data.workingHours.size() <= 40 &&
+             data.active is bool &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 100)) &&
+             (!('isOwnerAdmin' in data) || data.isOwnerAdmin is bool) &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 250000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidService(data) {
+      return data.shopId == 'raks_main' &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+             data.subtitle is string && data.subtitle.size() <= 120 &&
+             data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 240 &&
+             data.priceTl is int && data.priceTl >= 0 && data.priceTl <= 50000 &&
+             data.active is bool &&
+             (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000)) &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAppointment(data) {
+      return data.shopId == 'raks_main' &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 3 && data.customerName.size() <= 80 &&
+             data.serviceId is string && data.serviceId.size() >= 1 && data.serviceId.size() <= 60 &&
+             data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 80 &&
+             data.priceTl is int && data.priceTl >= 0 && data.priceTl <= 50000 &&
+             data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 240 &&
+             data.hairStyle is string && data.hairStyle.size() >= 1 && data.hairStyle.size() <= 50 &&
+             data.beardStyle is string && data.beardStyle.size() >= 1 && data.beardStyle.size() <= 50 &&
+             data.staffId is string && data.staffId.size() >= 1 && data.staffId.size() <= 128 &&
+             data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 60 &&
+             data.dateIso is string && data.dateIso.size() == 10 &&
+             data.timeSlot is string && data.timeSlot.size() == 5 &&
+             data.startEpochMillis is int && data.startEpochMillis > 0 &&
+             data.status in ['CONFIRMED', 'COMPLETED', 'NO_SHOW', 'CANCELLED'] &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 250)) &&
+             (!('loyaltyPointsAwarded' in data) || (data.loyaltyPointsAwarded is int && data.loyaltyPointsAwarded >= 0 && data.loyaltyPointsAwarded <= 1000)) &&
+             (!('loyaltyPointsSpent' in data) || (data.loyaltyPointsSpent is int && data.loyaltyPointsSpent >= 0 && data.loyaltyPointsSpent <= 10000)) &&
+             (!('loyaltyRewardUsed' in data) || data.loyaltyRewardUsed is bool) &&
+             (!('loyaltyRewardTitle' in data) || (data.loyaltyRewardTitle is string && data.loyaltyRewardTitle.size() <= 100)) &&
+             (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 30)) &&
+             (!('bookingSource' in data) || data.bookingSource in ['APP', 'MANUAL']) &&
+             (!('createdByUid' in data) || (data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSlotLock(data) {
+      return data.shopId == 'raks_main' &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.appointmentId is string && data.appointmentId.size() >= 1 && data.appointmentId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 3 && data.customerName.size() <= 80 &&
+             data.staffId is string && data.staffId.size() >= 1 && data.staffId.size() <= 128 &&
+             data.dateIso is string && data.dateIso.size() == 10 &&
+             data.timeSlot is string && data.timeSlot.size() == 5 &&
+             data.status in ['CONFIRMED', 'COMPLETED', 'NO_SHOW', 'CANCELLED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBarberBlock(data) {
+      return data.shopId == 'raks_main' &&
+             data.staffId is string && data.staffId.size() >= 1 && data.staffId.size() <= 128 &&
+             data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 60 &&
+             data.dateIso is string && data.dateIso.size() == 10 &&
+             data.timeSlot is string && data.timeSlot.size() == 5 &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 60 &&
+             (!('isFullDay' in data) || data.isFullDay is bool) &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidShopSettings(data) {
+      return data.shopId == 'raks_main' &&
+             data.announcement is string && data.announcement.size() <= 200 &&
+             data.shopOpen is bool &&
+             (!('shopAddress' in data) || (data.shopAddress is string && data.shopAddress.size() <= 200)) &&
+             (!('openTime' in data) || (data.openTime is string && data.openTime.size() <= 10)) &&
+             (!('closeTime' in data) || (data.closeTime is string && data.closeTime.size() <= 10)) &&
+             (!('workingDays' in data) || (data.workingDays is string && data.workingDays.size() <= 50)) &&
+             (!('showPrices' in data) || data.showPrices is bool) &&
+             (!('loyaltyEnabled' in data) || data.loyaltyEnabled is bool) &&
+             (!('loyaltyPointsPerVisit' in data) || (data.loyaltyPointsPerVisit is int && data.loyaltyPointsPerVisit >= 1 && data.loyaltyPointsPerVisit <= 1000)) &&
+             (!('loyaltyTargetPoints' in data) || (data.loyaltyTargetPoints is int && data.loyaltyTargetPoints >= 1 && data.loyaltyTargetPoints <= 10000)) &&
+             (!('loyaltyRewardTitle' in data) || (data.loyaltyRewardTitle is string && data.loyaltyRewardTitle.size() <= 100)) &&
+             (!('loyaltyRewardNote' in data) || (data.loyaltyRewardNote is string && data.loyaltyRewardNote.size() <= 200)) &&
+             (!('downloadPageUrl' in data) || (data.downloadPageUrl is string && data.downloadPageUrl.size() <= 300)) &&
+             (!('apkDownloadUrl' in data) || (data.apkDownloadUrl is string && data.apkDownloadUrl.size() <= 300)) &&
+             (!('iosDownloadUrl' in data) || (data.iosDownloadUrl is string && data.iosDownloadUrl.size() <= 300)) &&
+             (!('latestVersionCode' in data) || (data.latestVersionCode is int && data.latestVersionCode >= 1 && data.latestVersionCode <= 100000)) &&
+             (!('latestVersionName' in data) || (data.latestVersionName is string && data.latestVersionName.size() <= 20)) &&
+             (!('updateNotes' in data) || (data.updateNotes is string && data.updateNotes.size() <= 300)) &&
+             (!('adminEmails' in data) || (data.adminEmails is list && data.adminEmails.size() >= 1 && data.adminEmails.size() <= 20)) &&
+             data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReview(data) {
+      return data.shopId == 'raks_main' &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() >= 3 && data.comment.size() <= 500 &&
+             (!('staffName' in data) || (data.staffName is string && data.staffName.size() <= 60)) &&
+             (!('serviceName' in data) || (data.serviceName is string && data.serviceName.size() <= 80)) &&
+             data.redirectedToGoogle is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. Private User Profile (PII like phone stays strictly private)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'preferredHairStyle', 'preferredBeardStyle', 'visitCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'phone', 'preferredHairStyle', 'preferredBeardStyle', 'favoriteStaffId', 'visitCount', 'loyaltyPoints', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'preferredHairStyle', 'preferredBeardStyle', 'favoriteStaffId', 'visitCount', 'loyaltyPoints', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 2. Shared Barbershop Staff Roster
+    match /staff/{staffId} {
+      allow get: if isSignedIn() && isValidId(staffId) && (resource == null || existing().shopId == 'raks_main');
+      allow list: if isSignedIn() && existing().shopId == 'raks_main';
+      allow create: if isSignedIn() &&
+                       isValidId(staffId) &&
+                       (isAdmin() || incoming().createdByUid == request.auth.uid) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['shopId', 'name', 'role', 'workingHours', 'active', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['shopId', 'name', 'role', 'workingHours', 'photoBase64', 'email', 'isOwnerAdmin', 'active', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       isValidStaff(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(staffId) &&
+                       isValidStaff(incoming()) &&
+                       (
+                         isAdmin() ||
+                         existing().createdByUid == request.auth.uid ||
+                         ('email' in existing() && 'email' in request.auth.token && existing().email.lower() == request.auth.token.email.lower())
+                       ) &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'workingHours', 'photoBase64', 'email', 'isOwnerAdmin', 'active', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(staffId) && (isAdmin() || existing().createdByUid == request.auth.uid);
+    }
+
+    // 2B. Shared Barbershop Services & Pricing Catalog
+    match /services/{serviceId} {
+      allow get: if isSignedIn() && isValidId(serviceId) && (resource == null || existing().shopId == 'raks_main');
+      allow list: if isSignedIn() && existing().shopId == 'raks_main';
+      allow create: if isSignedIn() &&
+                       isValidId(serviceId) &&
+                       (isAdmin() || incoming().createdByUid == request.auth.uid) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['shopId', 'name', 'subtitle', 'durationMinutes', 'priceTl', 'active', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['shopId', 'name', 'subtitle', 'durationMinutes', 'priceTl', 'active', 'sortOrder', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       isValidService(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(serviceId) &&
+                       isAdmin() &&
+                       isValidService(incoming()) &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'subtitle', 'durationMinutes', 'priceTl', 'active', 'sortOrder', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(serviceId) && isAdmin();
+    }
+
+    // 3. Shared Barbershop Appointments
+    match /appointments/{appointmentId} {
+      allow get: if isSignedIn() && isValidId(appointmentId) && (resource == null || existing().shopId == 'raks_main');
+      allow list: if isSignedIn() && existing().shopId == 'raks_main';
+      allow create: if isSignedIn() &&
+                       isValidId(appointmentId) &&
+                       incoming().userId == request.auth.uid &&
+                       (
+                         incoming().status == 'CONFIRMED' ||
+                         (
+                           (isAdmin() || isAssignedStaff(incoming().staffId)) &&
+                           'bookingSource' in incoming() &&
+                           incoming().bookingSource == 'MANUAL' &&
+                           incoming().status == 'COMPLETED'
+                         )
+                       ) &&
+                       incoming().keys().hasAll(['shopId', 'userId', 'customerName', 'serviceId', 'serviceName', 'priceTl', 'durationMinutes', 'hairStyle', 'beardStyle', 'staffId', 'staffName', 'dateIso', 'timeSlot', 'startEpochMillis', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['shopId', 'userId', 'customerName', 'customerPhone', 'serviceId', 'serviceName', 'priceTl', 'durationMinutes', 'hairStyle', 'beardStyle', 'staffId', 'staffName', 'dateIso', 'timeSlot', 'startEpochMillis', 'note', 'loyaltyPointsAwarded', 'loyaltyPointsSpent', 'loyaltyRewardUsed', 'loyaltyRewardTitle', 'bookingSource', 'createdByUid', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidAppointment(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(appointmentId) &&
+                       isValidAppointment(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       (
+                         (
+                           (isAdmin() || isAssignedStaff(existing().staffId)) &&
+                           incoming().status in ['CONFIRMED', 'COMPLETED', 'NO_SHOW', 'CANCELLED']
+                         ) ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           existing().status == 'CONFIRMED' &&
+                           incoming().status == 'CANCELLED'
+                         )
+                       );
+      allow delete: if false;
+    }
+
+    // 4. Transactional Slot Locks (prevents double-booking across devices)
+    match /slot_locks/{lockId} {
+      allow get: if isSignedIn() && isValidId(lockId) && (resource == null || existing().shopId == 'raks_main');
+      allow list: if isSignedIn() && existing().shopId == 'raks_main';
+      allow create: if isSignedIn() &&
+                       isValidId(lockId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'CONFIRMED' &&
+                       incoming().keys().hasAll(['shopId', 'userId', 'appointmentId', 'customerName', 'staffId', 'dateIso', 'timeSlot', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['shopId', 'userId', 'appointmentId', 'customerName', 'staffId', 'dateIso', 'timeSlot', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidSlotLock(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(lockId) &&
+                       isValidSlotLock(incoming()) &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'appointmentId', 'customerName', 'status', 'updatedAt']) &&
+                       (
+                         (existing().status == 'CONFIRMED' && incoming().status == 'CANCELLED' && (isAdmin() || isAssignedStaff(existing().staffId) || existing().userId == request.auth.uid)) ||
+                         (existing().status == 'CANCELLED' && incoming().status == 'CONFIRMED' && incoming().userId == request.auth.uid)
+                       );
+      allow delete: if false;
+    }
+
+    // 5. Barber Break / Closed Slot Blocks
+    match /barber_blocks/{blockId} {
+      allow get: if isSignedIn() && isValidId(blockId) && (resource == null || existing().shopId == 'raks_main');
+      allow list: if isSignedIn() && existing().shopId == 'raks_main';
+      allow create: if isSignedIn() &&
+                       isValidId(blockId) &&
+                       (isAdmin() || isAssignedStaff(incoming().staffId)) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['shopId', 'staffId', 'staffName', 'dateIso', 'timeSlot', 'reason', 'createdByUid', 'createdAt']) &&
+                       incoming().keys().hasOnly(['shopId', 'staffId', 'staffName', 'dateIso', 'timeSlot', 'reason', 'isFullDay', 'createdByUid', 'createdAt']) &&
+                       isValidBarberBlock(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(blockId) && (isAdmin() || isAssignedStaff(existing().staffId));
+    }
+
+    // 6. Shop Settings (Hours, Prices visibility, Loyalty config, Download links, Admin emails)
+    match /shop_settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId) && (resource == null || existing().shopId == 'raks_main');
+      allow list: if isSignedIn() && existing().shopId == 'raks_main';
+      allow create: if isSignedIn() &&
+                       isValidId(settingId) &&
+                       isAdmin() &&
+                       incoming().updatedByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['shopId', 'announcement', 'shopOpen', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['shopId', 'announcement', 'shopOpen', 'shopAddress', 'openTime', 'closeTime', 'workingDays', 'showPrices', 'loyaltyEnabled', 'loyaltyPointsPerVisit', 'loyaltyTargetPoints', 'loyaltyRewardTitle', 'loyaltyRewardNote', 'downloadPageUrl', 'apkDownloadUrl', 'iosDownloadUrl', 'latestVersionCode', 'latestVersionName', 'updateNotes', 'adminEmails', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+                       isValidShopSettings(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(settingId) &&
+                       isAdmin() &&
+                       isValidShopSettings(incoming()) &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedByUid == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['announcement', 'shopOpen', 'shopAddress', 'openTime', 'closeTime', 'workingDays', 'showPrices', 'loyaltyEnabled', 'loyaltyPointsPerVisit', 'loyaltyTargetPoints', 'loyaltyRewardTitle', 'loyaltyRewardNote', 'downloadPageUrl', 'apkDownloadUrl', 'iosDownloadUrl', 'latestVersionCode', 'latestVersionName', 'updateNotes', 'adminEmails', 'updatedByUid', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 7. Customer Reviews & Ratings (displayed in-app, moderated by Admin, shared to Google)
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId) && (resource == null || existing().shopId == 'raks_main');
+      allow list: if isSignedIn() && existing().shopId == 'raks_main';
+      allow create: if isSignedIn() &&
+                       isValidId(reviewId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['shopId', 'userId', 'authorName', 'rating', 'comment', 'redirectedToGoogle', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['shopId', 'userId', 'authorName', 'rating', 'comment', 'staffName', 'serviceName', 'redirectedToGoogle', 'createdAt', 'updatedAt']) &&
+                       isValidReview(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(reviewId) &&
+                       isValidReview(incoming()) &&
+                       (isAdmin() || existing().userId == request.auth.uid) &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'rating', 'comment', 'staffName', 'serviceName', 'redirectedToGoogle', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(reviewId) && (isAdmin() || existing().userId == request.auth.uid);
+    }
+
+    // Admins lookup collection (read-only from client)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+  }
+}

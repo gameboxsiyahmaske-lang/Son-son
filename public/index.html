@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Raks Berber — Lüks Erkek Kuaförü & Online Randevu</title>
+
+  <!-- PWA Metadata -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#090807" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Raks Berber" />
+  <link rel="apple-touch-icon" href="./assets/aistudio/file_00000000f9c08243921fb38050845ace_f4678afd.png" />
+  <link rel="icon" type="image/png" href="./assets/aistudio/file_00000000f9c08243921fb38050845ace_f4678afd.png" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet" />
+
+  <!-- Firebase Web SDK Compat -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+  <!-- Offline-ready Vanilla QR Code Generator -->
+  <script src="./qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #090807;
+      --bg-alt: #12100C;
+      --card: #181510;
+      --card-alt: #211D16;
+      --border: #3D3220;
+      --border-light: rgba(216, 164, 68, 0.28);
+      --gold: #D8A444;
+      --gold-bright: #F3CE7A;
+      --gold-soft: rgba(216, 164, 68, 0.12);
+      --text: #F8F4EC;
+      --text-muted: #A99E8C;
+      --success: #34D399;
+      --danger: #EF4444;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding-bottom: 90px;
+      overflow-x: hidden;
+    }
+
+    /* Top Announcement Bar */
+    .announcement-bar {
+      background: linear-gradient(90deg, #7A5314 0%, var(--gold) 50%, #7A5314 100%);
+      color: #120F0A;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      padding: 8px 16px;
+      display: none;
+      letter-spacing: 0.3px;
+    }
+
+    /* Navigation Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(9, 8, 7, 0.92);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+    }
+    .nav-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1.5px solid var(--gold);
+      object-fit: cover;
+    }
+    .brand-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--gold-bright);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Badges & Pills */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .badge-gold {
+      background: var(--gold-soft);
+      border: 1px solid var(--border-light);
+      color: var(--gold-bright);
+    }
+    .badge-open {
+      background: rgba(52, 211, 153, 0.15);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: var(--success);
+    }
+    .badge-closed {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: var(--danger);
+    }
+
+    /* Container */
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* Hero Section */
+    .hero {
+      position: relative;
+      background: radial-gradient(circle at top right, #2E2210 0%, var(--bg-alt) 70%);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 34px 24px;
+      margin-bottom: 24px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    }
+    .hero h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 36px;
+      line-height: 1.18;
+      font-weight: 800;
+      margin: 12px 0 10px;
+      color: #FFFFFF;
+    }
+    .hero p {
+      color: var(--text-muted);
+      font-size: 15px;
+      max-width: 540px;
+      margin-bottom: 22px;
+    }
+    .hero-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-gold {
+      background: linear-gradient(135deg, var(--gold) 0%, var(--gold-bright) 100%);
+      color: #120F0A;
+      box-shadow: 0 8px 20px rgba(216, 164, 68, 0.28);
+    }
+    .btn-secondary {
+      background: var(--card-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover {
+      border-color: var(--gold);
+      color: var(--gold-bright);
+    }
+    .btn-outline-gold {
+      background: transparent;
+      color: var(--gold-bright);
+      border: 1.5px solid var(--gold);
+    }
+    .btn-outline-gold:hover {
+      background: var(--gold-soft);
+    }
+
+    /* Platform Showcase Cards Grid */
+    .platform-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .platform-card {
+      background: linear-gradient(145deg, rgba(33, 29, 22, 0.95) 0%, rgba(18, 16, 12, 0.95) 100%);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .platform-card:hover {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+    .platform-card.highlight {
+      border-color: var(--gold);
+      background: linear-gradient(145deg, rgba(50, 38, 18, 0.7) 0%, rgba(20, 18, 14, 0.95) 100%);
+    }
+    .platform-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .platform-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--gold-soft);
+      border: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--gold-bright);
+      font-size: 22px;
+    }
+    .platform-card h3 {
+      font-size: 17px;
+      font-weight: 700;
+      color: #FFFFFF;
+      margin-bottom: 6px;
+    }
+    .platform-card p {
+      color: var(--text-muted);
+      font-size: 13px;
+      line-height: 1.45;
+      margin-bottom: 18px;
+    }
+
+    /* Section Titles */
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 32px 0 16px;
+    }
+    .section-title h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .section-title span {
+      font-size: 13px;
+      color: var(--gold-bright);
+    }
+
+    /* Services Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .service-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .service-card:hover {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+    }
+    .service-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 8px;
+    }
+    .service-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .service-price {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+    .service-sub {
+      color: var(--text-muted);
+      font-size: 13px;
+      margin-bottom: 14px;
+      line-height: 1.4;
+    }
+    .service-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      padding-top: 10px;
+    }
+
+    /* Staff Roster */
+    .staff-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    .staff-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: all 0.2s ease;
+    }
+    .staff-card:hover {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+    }
+    .staff-avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold);
+      object-fit: cover;
+      background: var(--card-alt);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      flex-shrink: 0;
+    }
+    .staff-info h4 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .staff-info p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .staff-hours {
+      font-size: 11px;
+      color: var(--gold);
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    /* Reviews Showcase */
+    .review-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 10px;
+    }
+    .review-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .review-author {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .review-stars {
+      color: var(--gold-bright);
+      font-size: 13px;
+      letter-spacing: 2px;
+    }
+    .review-comment {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Modal Overlay & Base */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      backdrop-filter: blur(10px);
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal {
+      background: var(--bg-alt);
+      border: 1.5px solid var(--gold);
+      border-radius: 24px;
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9);
+      position: relative;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .modal-head h3 {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px;
+      color: var(--gold-bright);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 26px;
+      cursor: pointer;
+      line-height: 1;
+      padding: 4px;
+    }
+    .close-btn:hover { color: var(--gold-bright); }
+
+    /* Form Styles */
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .form-control {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .form-control:focus { border-color: var(--gold); }
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      max-height: 160px;
+      overflow-y: auto;
+      padding: 4px;
+    }
+    .slot-pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 4px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .slot-pill:hover { border-color: var(--gold); }
+    .slot-pill.active {
+      background: var(--gold);
+      color: #120F0A;
+      border-color: var(--gold-bright);
+    }
+
+    /* iOS Install Step Card */
+    .ios-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .ios-step-num {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--gold);
+      color: #120F0A;
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .ios-step-content h4 {
+      font-size: 14px;
+      font-weight: 700;
+      color: #FFFFFF;
+      margin-bottom: 3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ios-step-content p {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* QR Code Showcase */
+    .qr-container {
+      background: #FFFFFF;
+      border-radius: 20px;
+      padding: 18px;
+      width: 250px;
+      height: 250px;
+      margin: 16px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+    .qr-container img, .qr-container canvas {
+      max-width: 100% !important;
+      height: auto !important;
+    }
+    .qr-tabs {
+      display: flex;
+      gap: 8px;
+      background: var(--card);
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+    .qr-tab {
+      flex: 1;
+      padding: 9px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 9px;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: all 0.15s ease;
+    }
+    .qr-tab.active {
+      background: var(--gold);
+      color: #120F0A;
+    }
+    .link-copy-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .link-copy-text {
+      font-size: 12px;
+      color: var(--gold-bright);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: monospace;
+    }
+
+    /* Contact Card */
+    .contact-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      margin-top: 30px;
+    }
+    .contact-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .contact-row:last-child { border-bottom: none; }
+    .contact-row span {
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    .contact-row strong {
+      color: var(--text);
+      font-size: 14px;
+      text-align: right;
+    }
+
+    /* Floating Toast */
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(30px);
+      background: var(--card-alt);
+      border: 1.5px solid var(--gold);
+      color: var(--gold-bright);
+      padding: 12px 24px;
+      border-radius: 50px;
+      font-size: 13px;
+      font-weight: 700;
+      z-index: 2000;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    /* Mobile Bottom Sticky Bar */
+    .mobile-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(14, 12, 10, 0.95);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      gap: 8px;
+      z-index: 99;
+    }
+    .mobile-bar .btn {
+      flex: 1;
+      padding: 12px;
+      font-size: 13px;
+    }
+
+    @media (min-width: 768px) {
+      .hero { padding: 48px 36px; }
+      .hero h1 { font-size: 46px; }
+      .mobile-bar { display: none; }
+      body { padding-bottom: 40px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Live Shop Announcement -->
+  <div id="announcement-bar" class="announcement-bar"></div>
+
+  <!-- Header -->
+  <header>
+    <div class="nav-inner">
+      <a href="./" class="brand-wrap">
+        <img src="./assets/aistudio/file_00000000f9c08243921fb38050845ace_f4678afd.png" alt="Raks Berber Logo" class="brand-logo" />
+        <div>
+          <div class="brand-title">RAKS BERBER</div>
+        </div>
+      </a>
+      <div class="header-actions">
+        <span id="shop-status-badge" class="badge badge-open">● AÇIK</span>
+        <button class="btn btn-secondary" onclick="openIosInstallModal()" style="padding: 7px 12px; font-size: 12px;" title="iPhone Safari Ana Ekrana Ekle">
+          🍏 iPhone / iOS
+        </button>
+        <button class="btn btn-secondary" onclick="openQrModal('webapp')" style="padding: 7px 12px; font-size: 12px;" title="QR Kod Paylaşımı">
+          📱 QR Paylaş
+        </button>
+        <button class="btn btn-gold" onclick="openBookingModal()" style="padding: 8px 16px; font-size: 13px;">
+          Randevu Al
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+
+    <!-- Top Platform Multi-Card Showcase (iOS, Android APK, and QR) -->
+    <div class="platform-grid">
+      <!-- iOS / iPhone Card -->
+      <div class="platform-card highlight">
+        <div>
+          <div class="platform-head">
+            <div class="platform-icon">🍏</div>
+            <span class="badge badge-gold">iOS & SAFARI</span>
+          </div>
+          <h3>iPhone / iPad Uygulaması</h3>
+          <p>Safari'den 2 tıkla <strong>"Ana Ekrana Ekle"</strong> diyerek App Store beklemeden altın logolu tam ekran uygulama olarak kurun.</p>
+        </div>
+        <button class="btn btn-gold" onclick="openIosInstallModal()">
+          iPhone'a Ekle Rehberi 📲
+        </button>
+      </div>
+
+      <!-- Android APK Card -->
+      <div class="platform-card">
+        <div>
+          <div class="platform-head">
+            <div class="platform-icon">🤖</div>
+            <span class="badge badge-gold" id="card-apk-badge">v1.1 · APK</span>
+          </div>
+          <h3 id="card-apk-title">Android APK Doğrudan İndir</h3>
+          <p id="card-apk-notes">En güncel kesim istatistikleri, personel yönetimi ve anlık bildirimlerle donatılmış Android APK dosyasını hemen indirin.</p>
+        </div>
+        <a id="apk-download-link" href="./raks-berber.apk" download class="btn btn-gold" onclick="notifyApkDownload()">
+          APK Dosyasını İndir (v1.1) ⬇️
+        </a>
+      </div>
+
+      <!-- Live QR & Share Card -->
+      <div class="platform-card">
+        <div>
+          <div class="platform-head">
+            <div class="platform-icon">📱</div>
+            <span class="badge badge-gold">KAREKOD</span>
+          </div>
+          <h3>Müşteri & Salon QR Kodu</h3>
+          <p>Müşterilerinize WhatsApp'tan gönderebileceğiniz ya da salon masalarına koyabileceğiniz taranabilir canlı QR kod ve linkler.</p>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-outline-gold" onclick="openQrModal('webapp')" style="flex: 1;">
+            QR Kodu Aç 🔗
+          </button>
+          <button class="btn btn-secondary" onclick="copyLiveLink('webapp')" style="padding: 12px 14px;" title="Web Bağlantısını Kopyala">
+            📋
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hero Section -->
+    <section class="hero">
+      <span class="badge badge-gold">VIP ERKEK KUAFÖRÜ & RANDEVU</span>
+      <h1>Her Zaman<br /><span style="color: var(--gold-bright);">En İyi Sen</span></h1>
+      <p id="hero-address-subtitle">
+        Özenli saç kesimi, sakal tıraşı ve komple bakım ayrıcalığı. İstediğiniz ustayı ve uygun saatinizi saniyeler içinde seçin.
+      </p>
+      <div class="hero-btns">
+        <button class="btn btn-gold" onclick="openBookingModal()">Online Randevu Al</button>
+        <button class="btn btn-secondary" onclick="openQrModal('webapp')">QR Kodu Paylaş</button>
+        <a id="btn-maps-link" class="btn btn-secondary" href="https://maps.google.com/?q=Raks+Berber" target="_blank" rel="noopener">
+          Konumu Gör
+        </a>
+      </div>
+    </section>
+
+    <!-- Services & Pricing Catalog -->
+    <section>
+      <div class="section-title">
+        <h2>Hizmetlerimiz</h2>
+        <span id="service-price-note">Nakit / Canlı Tarife</span>
+      </div>
+      <div class="grid" id="services-grid">
+        <!-- Rendered live from Firestore or fallback -->
+      </div>
+    </section>
+
+    <!-- Staff Roster -->
+    <section>
+      <div class="section-title">
+        <h2>Usta Berberlerimiz</h2>
+        <span>Özel Hizmet</span>
+      </div>
+      <div class="staff-grid" id="staff-grid">
+        <!-- Rendered live from Firestore or fallback -->
+      </div>
+    </section>
+
+    <!-- Google Customer Reviews -->
+    <section>
+      <div class="section-title">
+        <h2>Müşteri Yorumları</h2>
+        <a href="https://share.google/rGoFyVa5z8Xfqah2l" target="_blank" rel="noopener" style="color: var(--gold-bright); text-decoration: none; font-size: 13px; font-weight: 700;">
+          Google'da Puanla ★
+        </a>
+      </div>
+      <div id="reviews-list">
+        <!-- Rendered live from Firestore or fallback -->
+      </div>
+    </section>
+
+    <!-- Contact & Shop Info -->
+    <section class="contact-card">
+      <h3 style="color: var(--gold-bright); font-family: 'Playfair Display', serif; font-size: 19px; margin-bottom: 12px;">
+        Salon & İletişim Bilgileri
+      </h3>
+      <div class="contact-row">
+        <span>Salon Adı</span>
+        <strong>Raks Berber</strong>
+      </div>
+      <div class="contact-row">
+        <span>Çalışma Gün & Saatleri</span>
+        <strong id="shop-hours-text">Her Gün 09:00 - 23:00</strong>
+      </div>
+      <div class="contact-row">
+        <span>Adres</span>
+        <strong id="shop-address-text">Merkez Mah. Atatürk Cad. No: 24</strong>
+      </div>
+      <div class="contact-row">
+        <span>Telefon & Randevu</span>
+        <strong><a href="tel:+905457323700" style="color: var(--gold-bright); text-decoration: none;">+90 545 732 37 00</a></strong>
+      </div>
+      <div style="display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap;">
+        <a href="tel:+905457323700" class="btn btn-secondary" style="flex: 1; min-width: 140px;">Telefonla Ara</a>
+        <a id="btn-whatsapp-chat" href="https://wa.me/905457323700?text=Merhaba%20Raks%20Berber%2C%20randevu%20almak%20istiyorum." target="_blank" rel="noopener" class="btn btn-outline-gold" style="flex: 1; min-width: 140px;">WhatsApp Yaz</a>
+        <button class="btn btn-secondary" onclick="openQrModal('webapp')" style="flex: 1; min-width: 140px;">QR Kod Göster</button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Mobile Bottom Sticky Bar -->
+  <div class="mobile-bar">
+    <button class="btn btn-gold" onclick="openBookingModal()">Randevu Al</button>
+    <button class="btn btn-secondary" onclick="openIosInstallModal()">🍏 iOS Ekle</button>
+    <button class="btn btn-secondary" onclick="openQrModal('webapp')">📱 QR</button>
+  </div>
+
+  <!-- Interactive iOS "Ana Ekrana Ekle" Modal -->
+  <div class="modal-overlay" id="ios-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>
+          <span>🍏</span>
+          <span>iPhone'a Ekle (iOS Uygulaması)</span>
+        </h3>
+        <button class="close-btn" onclick="closeIosInstallModal()">&times;</button>
+      </div>
+
+      <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 16px;">
+        Raks Berber'i App Store'a gerek olmadan Safari üzerinden ana ekranınıza yerli bir iOS uygulaması gibi kurabilirsiniz:
+      </p>
+
+      <!-- Step 1 -->
+      <div class="ios-step">
+        <div class="ios-step-num">1</div>
+        <div class="ios-step-content">
+          <h4>
+            <span>Paylaş Simgesine Dokunun</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--gold-bright);">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+              <polyline points="16 6 12 2 8 6"></polyline>
+              <line x1="12" y1="2" x2="12" y2="15"></line>
+            </svg>
+          </h4>
+          <p>iPhone Safari ekranının alt menüsünde ortada yer alan <strong>Paylaş (Share)</strong> simgesine dokunun.</p>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="ios-step">
+        <div class="ios-step-num">2</div>
+        <div class="ios-step-content">
+          <h4>
+            <span>"Ana Ekrana Ekle"yi Seçin</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--gold-bright);">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="12" y1="8" x2="12" y2="16"></line>
+              <line x1="8" y1="12" x2="16" y2="12"></line>
+            </svg>
+          </h4>
+          <p>Açılan menüde biraz aşağı kaydırarak <strong>"Ana Ekrana Ekle" (Add to Home Screen)</strong> satırını seçin.</p>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="ios-step">
+        <div class="ios-step-num">3</div>
+        <div class="ios-step-content">
+          <h4>
+            <span>Sağ Üstteki "Ekle"ye Basın</span>
+            <span style="color: var(--success); font-weight: 800;">✓</span>
+          </h4>
+          <p>Sağ üst köşedeki <strong>"Ekle"</strong> butonuna dokunun. Raks Berber altın renkli logosuyla ana ekranınıza tam ekran bir uygulama olarak eklenir!</p>
+        </div>
+      </div>
+
+      <div class="link-copy-box">
+        <span class="link-copy-text" id="ios-direct-link-text">https://...</span>
+        <button class="btn btn-secondary" onclick="copyLiveLink('ios')" style="padding: 6px 12px; font-size: 12px;">Kopyala</button>
+      </div>
+
+      <div style="display: flex; gap: 10px; margin-top: 14px;">
+        <button class="btn btn-gold" onclick="closeIosInstallModal()" style="flex: 1;">
+          Anladım, Harika! ✨
+        </button>
+        <button class="btn btn-secondary" onclick="shareViaNative('ios')" style="flex: 1;">
+          Paylaş 📲
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive QR Code & Sharing Modal -->
+  <div class="modal-overlay" id="qr-modal">
+    <div class="modal" style="text-align: center;">
+      <div class="modal-head">
+        <h3>
+          <span>📱</span>
+          <span>QR Kod & Bağlantı Paylaşımı</span>
+        </h3>
+        <button class="close-btn" onclick="closeQrModal()">&times;</button>
+      </div>
+
+      <!-- Tabs: Web App vs APK -->
+      <div class="qr-tabs">
+        <div id="tab-qr-webapp" class="qr-tab active" onclick="switchQrTab('webapp')">
+          🌐 Web App & iPhone QR
+        </div>
+        <div id="tab-qr-apk" class="qr-tab" onclick="switchQrTab('apk')">
+          🤖 Android APK İndir QR
+        </div>
+      </div>
+
+      <p id="qr-tab-hint" style="color: var(--text-muted); font-size: 13px;">
+        Müşteriniz kamerayı tuttuğunda Web App açılır. iPhone'da Safari menüsünden "Ana Ekrana Ekle" diyerek uygulama yapabilir.
+      </p>
+
+      <!-- Scannable QR Canvas Container -->
+      <div class="qr-container" id="qr-code-box"></div>
+
+      <!-- Live Link Box -->
+      <div class="link-copy-box" style="text-align: left;">
+        <span class="link-copy-text" id="qr-target-url-text">https://...</span>
+        <button class="btn btn-secondary" onclick="copyCurrentQrLink()" style="padding: 6px 12px; font-size: 12px;">Kopyala</button>
+      </div>
+
+      <!-- Action Buttons -->
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button class="btn btn-gold" onclick="shareCurrentQrToWhatsapp()" style="flex: 1; min-width: 140px;">
+          WhatsApp'ta Paylaş
+        </button>
+        <button class="btn btn-secondary" onclick="shareCurrentQrNative()" style="flex: 1; min-width: 120px;">
+          Hızlı Paylaş 📲
+        </button>
+        <button class="btn btn-secondary" onclick="copyCurrentQrLink()" style="flex: 1; min-width: 120px;">
+          Linki Kopyala 📋
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Booking Modal Dialog -->
+  <div class="modal-overlay" id="booking-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Randevu Oluştur</h3>
+        <button class="close-btn" onclick="closeBookingModal()">&times;</button>
+      </div>
+
+      <form id="booking-form" onsubmit="handleBookingSubmit(event)">
+        <div class="form-group">
+          <label>Hizmet Seçin</label>
+          <select id="modal-service-select" class="form-control" required></select>
+        </div>
+
+        <div class="form-group">
+          <label>Berber Seçin</label>
+          <select id="modal-staff-select" class="form-control" required></select>
+        </div>
+
+        <div class="form-group">
+          <label>Randevu Günü</label>
+          <select id="modal-date-select" class="form-control" required></select>
+        </div>
+
+        <div class="form-group">
+          <label>Randevu Saati (09:00 - 23:00)</label>
+          <div class="slots-grid" id="modal-slots-grid">
+            <!-- Time slots rendered dynamically -->
+          </div>
+          <input type="hidden" id="modal-selected-slot" required />
+        </div>
+
+        <div class="form-group">
+          <label>Adınız ve Soyadınız *</label>
+          <input type="text" id="modal-customer-name" class="form-control" placeholder="Örn: Ahmet Yılmaz" required minlength="3" />
+        </div>
+
+        <div class="form-group">
+          <label>Telefon Numaranız</label>
+          <input type="tel" id="modal-customer-phone" class="form-control" placeholder="05xx xxx xx xx" />
+        </div>
+
+        <div class="form-group">
+          <label>Özel Not (İsteğe Bağlı)</label>
+          <input type="text" id="modal-customer-note" class="form-control" placeholder="Örn: Saç + Yıkama" />
+        </div>
+
+        <button type="submit" class="btn btn-gold" style="width: 100%; margin-top: 10px;">
+          Randevuyu Onayla ve Gönder
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Floating Toast Message -->
+  <div id="toast" class="toast">
+    <span id="toast-icon">✓</span>
+    <span id="toast-text">İşlem başarıyla tamamlandı.</span>
+  </div>
+
+  <script>
+    // Register PWA Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // Dynamic Host and URLs
+    const BASE_HOST = (window.location.origin && window.location.origin !== "null")
+      ? window.location.origin + window.location.pathname.replace(/\/index\.html$/, "")
+      : "https://ais-dev-anadeugn7ibbdcv32u2xi2-770250270539.europe-west2.run.app";
+
+    function getCleanBaseUrl() {
+      return BASE_HOST.replace("ais-pre-", "ais-dev-").replace(/\/$/, "");
+    }
+
+    function getWebUrl() {
+      return getCleanBaseUrl();
+    }
+
+    function getIosUrl() {
+      return `${getCleanBaseUrl()}?ios=1`;
+    }
+
+    function getApkUrl() {
+      if (currentSettings.apkDownloadUrl && currentSettings.apkDownloadUrl.startsWith("http")) {
+        return currentSettings.apkDownloadUrl.replace("ais-pre-", "ais-dev-");
+      }
+      return `${getCleanBaseUrl()}/raks-berber.apk`;
+    }
+
+    // Default Fallback Data (Matches Android Catalog)
+    const DEFAULT_SERVICES = [
+      { id: "full_care", name: "Komple Bakım (Saç + Sakal)", subtitle: "Özel saç & sakal tasarımı, saç yıkama ve ferahlatıcı sıcak havlu bakımı", durationMinutes: 45, priceTl: 400, active: true },
+      { id: "haircut", name: "Saç Kesimi", subtitle: "Kişiye özel modern saç kesimi, stil şekillendirme ve yıkama", durationMinutes: 30, priceTl: 280, active: true },
+      { id: "beard_trim", name: "Sakal Tıraşı & Şekillendirme", subtitle: "Geleneksel ustura tıraşı, sakal çizgisi düzeltme ve özel sakal yağı", durationMinutes: 20, priceTl: 180, active: true },
+      { id: "hair_wash_mask", name: "Saç Yıkama & Kil Maskesi", subtitle: "Ferahlatıcı saç yıkama ve arındırıcı yüz cilt maskesi", durationMinutes: 20, priceTl: 150, active: true },
+      { id: "hair_dye", name: "Saç & Sakal Boyama", subtitle: "Doğal tonlarda beyaz kapatma ve özel renk uygulaması", durationMinutes: 45, priceTl: 450, active: true },
+      { id: "child_haircut", name: "Çocuk Tıraşı", subtitle: "Özenli çocuk saç kesimi", durationMinutes: 25, priceTl: 220, active: true }
+    ];
+
+    const DEFAULT_STAFF = [
+      { id: "recep_usta", name: "Recep Usta (Yönetici)", role: "Kurucu Usta Berber", workingHours: "09:00 - 23:00", active: true },
+      { id: "personel_2", name: "Personel 2", role: "Fade & Sakal Uzmanı", workingHours: "10:00 - 22:00", active: true }
+    ];
+
+    const DEFAULT_REVIEWS = [
+      { authorName: "Murat S.", rating: 5, comment: "Recep Usta tam istediğim gibi kesti, salon tertemiz ve çalışanlar çok ilgili." },
+      { authorName: "Kaan D.", rating: 5, comment: "Randevu sistemi kusursuz işliyor, hiç sıra beklemeden tıraşımı oldum. Tavsiye ederim." },
+      { authorName: "Emre T.", rating: 5, comment: "Komple bakım paketi mükemmel. Sıcak havlu ve sakal tıraşı çok başarılı." }
+    ];
+
+    const TIME_SLOTS = [
+      "09:00", "09:30", "10:00", "10:30", "11:00", "11:30",
+      "12:00", "12:30", "13:00", "13:30", "14:00", "14:30",
+      "15:00", "15:30", "16:00", "16:30", "17:00", "17:30",
+      "18:00", "18:30", "19:00", "19:30", "20:00", "20:30",
+      "21:00", "21:30", "22:00", "22:30"
+    ];
+
+    let currentServices = DEFAULT_SERVICES;
+    let currentStaff = DEFAULT_STAFF;
+    let currentSettings = {
+      shopOpen: true,
+      openTime: "09:00",
+      closeTime: "23:00",
+      workingDays: "Her Gün",
+      shopAddress: "Merkez Mah. Atatürk Cad. No: 24",
+      showPrices: true,
+      latestVersionName: "1.1",
+      latestVersionCode: 2,
+      updateNotes: "Canlı randevu, personel ve adres güncellemeleri.",
+      apkDownloadUrl: "./raks-berber.apk"
+    };
+
+    let activeQrMode = "webapp"; // 'webapp' or 'apk'
+    let qrcodeInstance = null;
+
+    // Toast Notification Utility
+    function showToast(msg, icon = "✓") {
+      const toast = document.getElementById("toast");
+      document.getElementById("toast-icon").textContent = icon;
+      document.getElementById("toast-text").textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => {
+        toast.classList.remove("show");
+      }, 3000);
+    }
+
+    // Firebase Initialization with Applet Config
+    try {
+      const firebaseConfig = {
+        apiKey: "AIzaSyAzOy7lwiSE_liS_VO2gzV_aFgliDcTWqM",
+        projectId: "gen-lang-client-0567694950",
+        storageBucket: "gen-lang-client-0567694950.firebasestorage.app"
+      };
+      if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      let db;
+      try {
+        db = firebase.firestore(firebase.app(), "ai-studio-android-raks-9ba48042-f4aa-416d-94c6-864f9839940c");
+      } catch (e) {
+        db = firebase.firestore();
+      }
+
+      // Listen to Shop Settings live
+      db.collection("shop_settings").doc("raks_main").onSnapshot((doc) => {
+        if (doc.exists) {
+          const data = doc.data();
+          currentSettings = { ...currentSettings, ...data };
+          applySettingsToUi();
+        }
+      }, () => {});
+
+      // Listen to Services live
+      db.collection("services").where("shopId", "==", "raks_main").onSnapshot((snap) => {
+        if (!snap.empty) {
+          const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.active);
+          if (list.length > 0) {
+            currentServices = list;
+            renderServices();
+            populateModalSelects();
+          }
+        }
+      }, () => {});
+
+      // Listen to Staff live
+      db.collection("staff").where("shopId", "==", "raks_main").onSnapshot((snap) => {
+        if (!snap.empty) {
+          const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.active);
+          if (list.length > 0) {
+            currentStaff = list;
+            renderStaff();
+            populateModalSelects();
+          }
+        }
+      }, () => {});
+
+      // Listen to Reviews live
+      db.collection("reviews").where("shopId", "==", "raks_main").limit(10).onSnapshot((snap) => {
+        if (!snap.empty) {
+          const list = snap.docs.map(d => d.data());
+          if (list.length > 0) {
+            renderReviews(list);
+          }
+        }
+      }, () => {});
+    } catch (e) {
+      console.warn("Firestore offline or fallback mode:", e);
+    }
+
+    // UI Render Functions
+    function applySettingsToUi() {
+      // Announcement
+      const annEl = document.getElementById("announcement-bar");
+      if (currentSettings.announcement && currentSettings.announcement.trim()) {
+        annEl.textContent = currentSettings.announcement;
+        annEl.style.display = "block";
+      } else {
+        annEl.style.display = "none";
+      }
+
+      // Status Badge
+      const statusEl = document.getElementById("shop-status-badge");
+      if (currentSettings.shopOpen) {
+        statusEl.className = "badge badge-open";
+        statusEl.textContent = "● AÇIK";
+      } else {
+        statusEl.className = "badge badge-closed";
+        statusEl.textContent = "● KAPALI";
+      }
+
+      // Address & Hours
+      const address = currentSettings.shopAddress || "Merkez Mah. Atatürk Cad. No: 24";
+      document.getElementById("shop-address-text").textContent = address;
+      document.getElementById("hero-address-subtitle").textContent =
+        `${address} adresinde özenli saç kesimi, sakal tıraşı ve komple bakım ayrıcalığı.`;
+
+      const hours = `${currentSettings.workingDays || 'Her Gün'} · ${currentSettings.openTime || '09:00'} - ${currentSettings.closeTime || '23:00'}`;
+      document.getElementById("shop-hours-text").textContent = hours;
+
+      // Maps link
+      document.getElementById("btn-maps-link").href =
+        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+
+      // APK Download Card info
+      const verName = currentSettings.latestVersionName || "1.1";
+      document.getElementById("card-apk-badge").textContent = `v${verName} · APK`;
+      document.getElementById("card-apk-title").textContent = `Android APK Doğrudan İndir (v${verName})`;
+      if (currentSettings.updateNotes) {
+        document.getElementById("card-apk-notes").textContent = currentSettings.updateNotes;
+      }
+
+      const dlLink = document.getElementById("apk-download-link");
+      const targetApk = getApkUrl();
+      dlLink.href = targetApk;
+      dlLink.textContent = `APK Dosyasını İndir (v${verName}) ⬇️`;
+
+      // Update iOS link text
+      document.getElementById("ios-direct-link-text").textContent = getIosUrl();
+
+      renderServices();
+    }
+
+    function renderServices() {
+      const grid = document.getElementById("services-grid");
+      grid.innerHTML = currentServices.map(s => `
+        <div class="service-card" onclick="openBookingWithService('${s.id}')">
+          <div>
+            <div class="service-head">
+              <span class="service-name">${s.name}</span>
+              ${currentSettings.showPrices !== false ? `<span class="service-price">${s.priceTl} ₺</span>` : ''}
+            </div>
+            <p class="service-sub">${s.subtitle || ''}</p>
+          </div>
+          <div class="service-foot">
+            <span>⏱ ${s.durationMinutes} dk</span>
+            <span style="color: var(--gold-bright); font-weight: 700;">Seç & Randevu Al →</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderStaff() {
+      const grid = document.getElementById("staff-grid");
+      grid.innerHTML = currentStaff.map(s => {
+        const photoHtml = s.photoBase64
+          ? `<img src="data:image/jpeg;base64,${s.photoBase64}" class="staff-avatar" alt="${s.name}" />`
+          : `<div class="staff-avatar">${s.name.charAt(0)}</div>`;
+        return `
+          <div class="staff-card" onclick="openBookingWithStaff('${s.id}')" style="cursor: pointer;">
+            ${photoHtml}
+            <div class="staff-info">
+              <h4>${s.name}</h4>
+              <p>${s.role || 'Usta Berber'}</p>
+              <div class="staff-hours">${s.workingHours || '09:00 - 23:00'}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderReviews(reviews) {
+      const list = document.getElementById("reviews-list");
+      list.innerHTML = reviews.slice(0, 4).map(r => `
+        <div class="review-card">
+          <div class="review-head">
+            <span class="review-author">${r.authorName || 'Raks Misafiri'}</span>
+            <span class="review-stars">${'★'.repeat(r.rating || 5)}</span>
+          </div>
+          <p class="review-comment">${r.comment || ''}</p>
+        </div>
+      `).join("");
+    }
+
+    // Modal Booking Handling
+    function populateModalSelects() {
+      const svcSelect = document.getElementById("modal-service-select");
+      svcSelect.innerHTML = currentServices.map(s =>
+        `<option value="${s.id}">${s.name} (${s.durationMinutes} dk - ${s.priceTl} ₺)</option>`
+      ).join("");
+
+      const stfSelect = document.getElementById("modal-staff-select");
+      stfSelect.innerHTML = currentStaff.map(s =>
+        `<option value="${s.id}">${s.name} (${s.role || 'Berber'})</option>`
+      ).join("");
+
+      const dateSelect = document.getElementById("modal-date-select");
+      const days = [];
+      const trDays = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date();
+        d.setDate(d.getDate() + i);
+        const iso = d.toISOString().split("T")[0];
+        const dayLabel = i === 0 ? "Bugün" : i === 1 ? "Yarın" : trDays[d.getDay()];
+        days.push(`<option value="${iso}">${iso} (${dayLabel})</option>`);
+      }
+      dateSelect.innerHTML = days.join("");
+
+      renderSlotPills();
+    }
+
+    function renderSlotPills() {
+      const grid = document.getElementById("modal-slots-grid");
+      const hiddenInput = document.getElementById("modal-selected-slot");
+      grid.innerHTML = TIME_SLOTS.map((slot, i) => `
+        <div class="slot-pill ${i === 2 ? 'active' : ''}" onclick="selectSlot('${slot}', this)">
+          ${slot}
+        </div>
+      `).join("");
+      hiddenInput.value = TIME_SLOTS[2];
+    }
+
+    function selectSlot(slot, el) {
+      document.querySelectorAll(".slot-pill").forEach(p => p.classList.remove("active"));
+      el.classList.add("active");
+      document.getElementById("modal-selected-slot").value = slot;
+    }
+
+    function openBookingModal() {
+      populateModalSelects();
+      document.getElementById("booking-modal").style.display = "flex";
+    }
+
+    function openBookingWithService(svcId) {
+      openBookingModal();
+      document.getElementById("modal-service-select").value = svcId;
+    }
+
+    function openBookingWithStaff(staffId) {
+      openBookingModal();
+      document.getElementById("modal-staff-select").value = staffId;
+    }
+
+    function closeBookingModal() {
+      document.getElementById("booking-modal").style.display = "none";
+    }
+
+    function handleBookingSubmit(e) {
+      e.preventDefault();
+      const svcId = document.getElementById("modal-service-select").value;
+      const stfId = document.getElementById("modal-staff-select").value;
+      const dateIso = document.getElementById("modal-date-select").value;
+      const timeSlot = document.getElementById("modal-selected-slot").value;
+      const name = document.getElementById("modal-customer-name").value.trim();
+      const phone = document.getElementById("modal-customer-phone").value.trim();
+      const note = document.getElementById("modal-customer-note").value.trim();
+
+      const svc = currentServices.find(s => s.id === svcId);
+      const stf = currentStaff.find(s => s.id === stfId);
+
+      const msg = `Merhaba Raks Berber, online web panelinizden randevu talebi oluşturuyorum:\n\n` +
+        `👤 Müşteri: ${name}\n` +
+        `📞 Telefon: ${phone || 'Belirtilmedi'}\n` +
+        `✂️ Hizmet: ${svc ? svc.name : 'Saç Kesimi'}\n` +
+        `💈 Berber: ${stf ? stf.name : 'Herhangi'}\n` +
+        `📅 Tarih: ${dateIso}\n` +
+        `⏰ Saat: ${timeSlot}\n` +
+        (note ? `📝 Not: ${note}\n` : '') +
+        `\nRandevumu onaylayabilir misiniz? Teşekkürler.`;
+
+      closeBookingModal();
+      showToast("WhatsApp randevu mesajınız hazırlanıyor...");
+      window.open(`https://wa.me/905457323700?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    // iOS Ana Ekrana Ekle Modal Functions
+    function openIosInstallModal() {
+      document.getElementById("ios-direct-link-text").textContent = getIosUrl();
+      document.getElementById("ios-modal").style.display = "flex";
+    }
+
+    function closeIosInstallModal() {
+      document.getElementById("ios-modal").style.display = "none";
+    }
+
+    // QR Code & Sharing Modal Functions
+    function openQrModal(mode = "webapp") {
+      activeQrMode = mode;
+      document.getElementById("qr-modal").style.display = "flex";
+      renderActiveQr();
+    }
+
+    function closeQrModal() {
+      document.getElementById("qr-modal").style.display = "none";
+    }
+
+    function switchQrTab(mode) {
+      activeQrMode = mode;
+      document.getElementById("tab-qr-webapp").classList.toggle("active", mode === "webapp");
+      document.getElementById("tab-qr-apk").classList.toggle("active", mode === "apk");
+
+      const hintEl = document.getElementById("qr-tab-hint");
+      if (mode === "webapp") {
+        hintEl.textContent = "Müşteriniz kamerayı tuttuğunda Web App anında açılır. iPhone'da Safari menüsünden 'Ana Ekrana Ekle' diyerek uygulama yapabilir.";
+      } else {
+        hintEl.textContent = "Kamerayı bu koda tutan Android kullanıcıları en güncel Raks Berber APK dosyasını doğrudan indirir.";
+      }
+      renderActiveQr();
+    }
+
+    function getCurrentQrUrl() {
+      return activeQrMode === "webapp" ? getWebUrl() : getApkUrl();
+    }
+
+    function renderActiveQr() {
+      const url = getCurrentQrUrl();
+      const container = document.getElementById("qr-code-box");
+      container.innerHTML = "";
+      document.getElementById("qr-target-url-text").textContent = url;
+
+      if (typeof QRCode !== "undefined") {
+        qrcodeInstance = new QRCode(container, {
+          text: url,
+          width: 214,
+          height: 214,
+          colorDark: "#120F0A",
+          colorLight: "#FFFFFF",
+          correctLevel: QRCode.CorrectLevel.H
+        });
+      } else {
+        container.innerHTML = `<p style="color:#000; font-size:12px;">QR oluşturulamadı.</p>`;
+      }
+    }
+
+    function copyCurrentQrLink() {
+      const url = getCurrentQrUrl();
+      navigator.clipboard.writeText(url).then(() => {
+        showToast("Bağlantı panoya kopyalandı!");
+      }).catch(() => {
+        showToast("Bağlantı: " + url);
+      });
+    }
+
+    function copyLiveLink(type) {
+      const url = type === 'ios' ? getIosUrl() : getWebUrl();
+      navigator.clipboard.writeText(url).then(() => {
+        showToast("Bağlantı kopyalandı!");
+      }).catch(() => {
+        showToast("Bağlantı: " + url);
+      });
+    }
+
+    function shareCurrentQrToWhatsapp() {
+      const url = getCurrentQrUrl();
+      const text = activeQrMode === "webapp"
+        ? `💈 Raks Berber Online Randevu & Web Uygulaması:\n${url}\n(iPhone kullanıcıları Safari menüsünden 'Ana Ekrana Ekle' seçebilir)`
+        : `💈 Raks Berber Güncel Android APK İndirme Bağlantısı:\n${url}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    function shareCurrentQrNative() {
+      const url = getCurrentQrUrl();
+      const title = activeQrMode === "webapp" ? "Raks Berber Web Uygulaması" : "Raks Berber Android APK";
+      if (navigator.share) {
+        navigator.share({
+          title: title,
+          text: "Raks Berber Online Randevu & Uygulama",
+          url: url
+        }).catch(() => {});
+      } else {
+        copyCurrentQrLink();
+      }
+    }
+
+    function shareViaNative(type) {
+      const url = type === 'ios' ? getIosUrl() : getWebUrl();
+      if (navigator.share) {
+        navigator.share({
+          title: "Raks Berber iPhone Uygulaması",
+          text: "Raks Berber'i ana ekranınıza ekleyip randevu alabilirsiniz.",
+          url: url
+        }).catch(() => {});
+      } else {
+        copyLiveLink(type);
+      }
+    }
+
+    function notifyApkDownload() {
+      showToast("Android APK indirmesi başlatıldı...");
+    }
+
+    // Auto-check URL query parameters on load
+    window.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      const isIosQuery = params.has("ios") || params.has("install") || window.location.hash.includes("ios");
+      const isQrQuery = params.has("qr") || window.location.hash.includes("qr");
+      const isApkQuery = params.has("apk") || window.location.hash.includes("apk");
+
+      if (isIosQuery) {
+        setTimeout(openIosInstallModal, 400);
+      } else if (isQrQuery) {
+        setTimeout(() => openQrModal("webapp"), 400);
+      } else if (isApkQuery) {
+        setTimeout(() => openQrModal("apk"), 400);
+      }
+    });
+
+    // Initial Render
+    applySettingsToUi();
+    renderServices();
+    renderStaff();
+    renderReviews(DEFAULT_REVIEWS);
+  </script>
+</body>
+</html>

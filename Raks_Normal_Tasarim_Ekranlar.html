@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Raks Berber — Normal Tasarım Tüm Ekranlar</title>
+  <style>
+    :root {
+      --sand: #F3EFE9;
+      --espresso: #1B1A17;
+      --brass: #8C6A2B;
+      --gold-glow: #C59B43;
+      --card: #FFFFFF;
+      --surface-alt: #ECE6DC;
+      --border: #DDD5C6;
+      --muted: #5F5A50;
+      --pine: #2F6B43;
+      --pine-soft: #EAF3ED;
+      --crimson: #9B2C25;
+      --crimson-soft: #F9EAE9;
+      --gold-soft: #F6EFE1;
+      --obsidian: #0D0C0A;
+      --obsidian-card: #171512;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #E8E2D8;
+      color: var(--espresso);
+      padding: 28px 20px 64px;
+      line-height: 1.4;
+    }
+
+    .page-header {
+      max-width: 1460px;
+      margin: 0 auto 28px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 6px 24px rgba(27, 26, 23, 0.06);
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--espresso);
+      color: var(--gold-glow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid var(--brass);
+      flex-shrink: 0;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      color: var(--brass);
+      text-transform: uppercase;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      color: var(--espresso);
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .action-btn {
+      border: 1.5px solid var(--border);
+      background: var(--sand);
+      color: var(--espresso);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+    }
+
+    .action-btn.primary {
+      background: var(--espresso);
+      color: var(--sand);
+      border-color: var(--espresso);
+    }
+
+    .action-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(27, 26, 23, 0.12);
+    }
+
+    .screens-grid {
+      max-width: 1460px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 28px;
+      justify-items: center;
+    }
+
+    .screen-wrapper {
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .screen-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+
+    .screen-meta-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--espresso);
+    }
+
+    .screen-meta-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .dl-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--brass);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .dl-btn:hover {
+      background: var(--gold-soft);
+    }
+
+    /* Phone Shell */
+    .phone {
+      width: 100%;
+      background: var(--sand);
+      border-radius: 34px;
+      border: 8px solid #1E1C19;
+      box-shadow: 0 18px 42px rgba(27, 26, 23, 0.18);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 700px;
+      position: relative;
+    }
+
+    .status-bar {
+      height: 28px;
+      padding: 8px 18px 2px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--espresso);
+      background: var(--sand);
+    }
+
+    .status-notch {
+      width: 72px;
+      height: 16px;
+      background: #1E1C19;
+      border-radius: 999px;
+    }
+
+    .phone-body {
+      flex: 1;
+      padding: 10px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .top-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 0 4px;
+    }
+
+    .top-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .circle-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--espresso);
+      flex-shrink: 0;
+    }
+
+    .eyebrow-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .eyebrow-dash {
+      width: 12px;
+      height: 2px;
+      background: var(--brass);
+    }
+
+    .screen-h2 {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--espresso);
+      letter-spacing: -0.3px;
+    }
+
+    .status-banner {
+      background: var(--gold-soft);
+      border: 1px solid rgba(140, 106, 43, 0.35);
+      border-radius: 12px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--espresso);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--pine);
+      flex-shrink: 0;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--brass);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .raks-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(27, 26, 23, 0.03);
+    }
+
+    .input-box {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      background: var(--card);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .input-box.focused {
+      border-color: var(--brass);
+    }
+
+    .input-label {
+      font-size: 10px;
+      color: var(--muted);
+      display: block;
+    }
+
+    .input-val {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--espresso);
+    }
+
+    .input-placeholder {
+      font-size: 12px;
+      color: #8F897E;
+    }
+
+    .helper-txt {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .step-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--muted);
+    }
+
+    .step-item.active {
+      color: var(--espresso);
+      font-weight: 700;
+    }
+
+    .step-item.done {
+      color: var(--pine);
+    }
+
+    .step-num {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--gold-soft);
+      color: var(--brass);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .step-item.active .step-num {
+      background: var(--brass);
+      color: #fff;
+    }
+
+    .step-item.done .step-num {
+      background: var(--pine);
+      color: #fff;
+    }
+
+    .step-line {
+      width: 14px;
+      height: 1.5px;
+      background: var(--border);
+    }
+
+    /* Staff Row */
+    .staff-row {
+      display: flex;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .staff-chip {
+      flex: 1;
+      border-radius: 14px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+    }
+
+    .staff-chip.selected {
+      background: var(--espresso);
+      border-color: var(--gold-glow);
+      color: var(--sand);
+    }
+
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--gold-soft);
+      color: var(--brass);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .staff-chip.selected .avatar {
+      background: var(--brass);
+      color: #fff;
+      border-color: var(--gold-glow);
+    }
+
+    .staff-name {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .staff-role {
+      font-size: 10px;
+      opacity: 0.78;
+    }
+
+    /* Service Cards (No Prices!) */
+    .service-item {
+      border-radius: 14px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .service-item.selected {
+      background: var(--espresso);
+      border-color: var(--gold-glow);
+      color: var(--sand);
+    }
+
+    .service-icon-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--gold-soft);
+      color: var(--brass);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .service-item.selected .service-icon-box {
+      background: var(--obsidian-card);
+      color: var(--gold-glow);
+      border-color: rgba(197, 155, 67, 0.5);
+    }
+
+    .service-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .service-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .service-name {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .duration-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--gold-soft);
+      color: var(--brass);
+    }
+
+    .service-item.selected .duration-pill {
+      background: rgba(197, 155, 67, 0.2);
+      color: var(--gold-glow);
+    }
+
+    .service-sub {
+      font-size: 11px;
+      opacity: 0.76;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .check-circle {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .service-item.selected .check-circle {
+      background: var(--brass);
+      border-color: var(--brass);
+      color: #fff;
+    }
+
+    .primary-btn {
+      width: 100%;
+      background: var(--brass);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .secondary-btn {
+      width: 100%;
+      background: transparent;
+      color: var(--espresso);
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-whatsapp {
+      flex: 1;
+      background: var(--pine);
+      color: #fff;
+      border: none;
+      border-radius: 11px;
+      padding: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .btn-call {
+      flex: 1;
+      background: #fff;
+      color: var(--espresso);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      background: #fff;
+      border-top: 1px solid var(--border);
+      padding: 8px 12px 10px;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+    }
+
+    .nav-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .nav-tab.active {
+      color: var(--brass);
+    }
+
+    .nav-pill {
+      padding: 3px 14px;
+      border-radius: 999px;
+    }
+
+    .nav-tab.active .nav-pill {
+      background: var(--gold-soft);
+    }
+
+    /* Date & Time grid */
+    .days-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .day-chip {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 4px;
+      text-align: center;
+    }
+
+    .day-chip.selected {
+      background: var(--espresso);
+      border-color: var(--gold-glow);
+      color: var(--sand);
+    }
+
+    .day-chip .d-name {
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .day-chip.selected .d-name {
+      color: var(--gold-glow);
+    }
+
+    .day-chip .d-num {
+      font-size: 10px;
+      opacity: 0.78;
+    }
+
+    .legend-row {
+      display: flex;
+      gap: 12px;
+      font-size: 10px;
+      color: var(--muted);
+      align-items: center;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 4px;
+      border: 1px solid var(--espresso);
+    }
+
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .slot {
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      padding: 7px 3px;
+      text-align: center;
+      min-height: 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .slot-time {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--espresso);
+    }
+
+    .slot-sub {
+      font-size: 9px;
+      font-weight: 600;
+      margin-top: 1px;
+    }
+
+    .slot.selected {
+      background: var(--espresso);
+      border-color: var(--gold-glow);
+    }
+
+    .slot.selected .slot-time {
+      color: var(--sand);
+    }
+
+    .slot.selected .slot-sub {
+      color: var(--gold-glow);
+    }
+
+    .slot.booked {
+      background: var(--crimson-soft);
+      border-color: rgba(155, 44, 37, 0.4);
+    }
+
+    .slot.booked .slot-time {
+      color: var(--crimson);
+      text-decoration: line-through;
+    }
+
+    .slot.booked .slot-sub {
+      color: var(--crimson);
+    }
+
+    .slot.past {
+      background: var(--surface-alt);
+      opacity: 0.55;
+    }
+
+    .slot.past .slot-time {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .slot.dashed {
+      border: 1.5px dashed var(--espresso);
+    }
+
+    .slot.dashed .slot-sub {
+      color: var(--brass);
+    }
+
+    /* Ticket Card */
+    .ticket {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .ticket-top {
+      background: var(--obsidian);
+      color: var(--sand);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ticket-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--obsidian-card);
+      color: var(--gold-glow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .ticket-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .kv-row .k {
+      color: var(--muted);
+    }
+
+    .kv-row .v {
+      font-weight: 700;
+      color: var(--espresso);
+    }
+
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .opt-chip {
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--espresso);
+    }
+
+    .opt-chip.selected {
+      background: var(--espresso);
+      border-color: var(--gold-glow);
+      color: var(--sand);
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .pill-green {
+      background: var(--pine-soft);
+      color: var(--pine);
+    }
+
+    .pill-red {
+      background: var(--crimson-soft);
+      color: var(--crimson);
+    }
+
+    .pill-gold {
+      background: var(--gold-soft);
+      color: var(--brass);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      width: 100%;
+    }
+
+    .switch-mock {
+      width: 36px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--pine);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .switch-knob {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      position: absolute;
+      right: 2px;
+      top: 2px;
+    }
+
+    @media print {
+      body {
+        background: #fff;
+        padding: 12px;
+      }
+      .header-actions, .dl-btn {
+        display: none !important;
+      }
+      .screens-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 18px;
+      }
+      .screen-wrapper {
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div class="brand-title">
+      <div class="brand-badge">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>
+          <line x1="20" y1="4" x2="8.12" y2="15.88"/>
+          <line x1="14.47" y1="14.48" x2="20" y2="20"/>
+          <line x1="8.12" y1="8.12" x2="12" y2="12"/>
+        </svg>
+      </div>
+      <div>
+        <div class="eyebrow">RAKS BERBER · NORMAL TASARIM REHBERİ</div>
+        <h1>Tüm Uygulama Arayüzleri (8 Ekran)</h1>
+        <div class="subtitle">Fiyatsız 5 hizmet, güncel sade akış ve sıcak bej/pirinç normal tasarım görünümü</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="action-btn" onclick="window.print()">Yazdır / PDF Kaydet</button>
+      <button class="action-btn primary" onclick="downloadAllPng()">Tüm Ekranları PNG İndir</button>
+    </div>
+  </header>
+
+  <main class="screens-grid">
+
+    <!-- 1. GİRİŞ EKRANI -->
+    <section class="screen-wrapper">
+      <div class="screen-meta">
+        <div>
+          <div class="screen-meta-title">1 · Google Giriş Ekranı</div>
+          <div class="screen-meta-sub">İlk açılış ve kimlik doğrulama</div>
+        </div>
+        <button class="dl-btn" onclick="downloadScreen('screen-auth', '01_raks_giris')">PNG İndir</button>
+      </div>
+      <div class="phone" id="screen-auth">
+        <div class="status-bar">
+          <span>23:20</span>
+          <div class="status-notch"></div>
+          <span>5G 92%</span>
+        </div>
+        <div class="phone-body" style="justify-content: center; gap: 16px;">
+          <div style="text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px;">
+            <div style="width: 68px; height: 68px; border-radius: 50%; background: var(--espresso); border: 2px solid var(--gold-glow); color: var(--gold-glow); display: flex; align-items: center; justify-content: center;">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>
+                <line x1="20" y1="4" x2="8.12" y2="15.88"/>
+                <line x1="14.47" y1="14.48" x2="20" y2="20"/>
+                <line x1="8.12" y1="8.12" x2="12" y2="12"/>
+              </svg>
+            </div>
+            <div class="eyebrow">RAKS BERBER</div>
+            <div style="font-size: 22px; font-weight: 800; letter-spacing: -0.4px;">Randevu ve Canlı Sıra</div>
+            <div class="helper-txt" style="max-width: 270px;">Tüm cihazlarda anlık dolu saatleri görmek ve adınıza randevu almak için Google hesabınızla giriş yapın.</div>
+          </div>
+
+          <div class="raks-card" style="gap: 12px; padding: 14px;">
+            <div style="display: flex; gap: 10px; align-items: flex-start;">
+              <div class="service-icon-box" style="width:32px;height:32px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </div>
+              <div>
+                <div style="font-size:12px;font-weight:700;">Anlık Dolu Saatler</div>
+                <div class="helper-txt">Her telefonda kimlerin hangi saati aldığı isimlerle görünür.</div>
+              </div>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: flex-start;">
+              <div class="service-icon-box" style="width:32px;height:32px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="4" width="10" height="15" rx="3"/><line x1="9" y1="2" x2="9" y2="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="15" y1="2" x2="15" y2="4"/></svg>
+              </div>
+              <div>
+                <div style="font-size:12px;font-weight:700;">Berberini & Hizmetini Seç</div>
+                <div class="helper-txt">Saç, sakal, cilt bakımı ve çocuk tıraşı için tek dokunuşla sıra al.</div>
+              </div>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: flex-start;">
+              <div class="service-icon-box" style="width:32px;height:32px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              </div>
+              <div>
+                <div style="font-size:12px;font-weight:700;">Hatırlatıcı & Takvim</div>
+                <div class="helper-txt">Randevunuzdan önce bildirim alın veya takviminize ekleyin.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="primary-btn" style="background: var(--espresso); color: var(--sand); border-radius: 14px;">
+            Google ile Giriş Yap
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. RANDEVU AL (HİZMET & BERBER) -->
+    <section class="screen-wrapper">
+      <div class="screen-meta">
+        <div>
+          <div class="screen-meta-title">2 · Randevu — Hizmet & Berber</div>
+          <div class="screen-meta-sub">Fiyatsız 5 hizmet, müşteri ve berber</div>
+        </div>
+        <button class="dl-btn" onclick="downloadScreen('screen-booking', '02_raks_randevu_hizmet')">PNG İndir</button>
+      </div>
+      <div class="phone" id="screen-booking">
+        <div class="status-bar">
+          <span>23:20</span>
+          <div class="status-notch"></div>
+          <span>5G 92%</span>
+        </div>
+        <div class="phone-body">
+          <div class="top-header">
+            <div class="eyebrow-line">
+              <div class="eyebrow-dash"></div>
+              <span class="eyebrow" style="margin:0;">RAKS BERBER</span>
+            </div>
+            <div class="circle-icon-btn" style="color: var(--brass); font-weight: 800; font-size: 13px;">i</div>
+          </div>
+
+          <div class="status-banner">
+            <div class="status-dot"></div>
+            <span>Dükkan Açık · Bugün 2 dolu randevu</span>
+          </div>
+
+          <div class="step-bar">
+            <span class="step-item active"><span class="step-num">1</span> Hizmet & Berber</span>
+            <span class="step-line"></span>
+            <span class="step-item"><span class="step-num">2</span> Gün & Saat</span>
+            <span class="step-line"></span>
+            <span class="step-item"><span class="step-num">3</span> Onay</span>
+          </div>
+
+          <div>
+            <div class="section-label">Müşteri Bilgisi</div>
+            <div class="raks-card" style="padding: 10px; gap: 7px;">
+              <div class="input-box focused">
+                <span class="input-val">Recep Aktaş</span>
+              </div>
+              <div class="input-box">
+                <span class="input-placeholder">Telefon (Sadece size özel, isteğe bağlı)</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-label">Berber Seçimi</div>
+            <div class="staff-row">
+              <div class="staff-chip selected">
+                <div class="avatar">R</div>
+                <div>
+                  <div class="staff-name">Recep</div>
+                  <div class="staff-role">Kurucu Usta</div>
+                </div>
+              </div>
+              <div class="staff-chip">
+                <div class="avatar">P2</div>
+                <div>
+                  <div class="staff-name">Personel 2</div>
+                  <div class="staff-role">Fade & Sakal</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-label">Hizmet Seçimi</div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div class="service-item selected">
+                <div class="service-icon-box">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/></svg>
+                </div>
+                <div class="service-info">
+                  <div class="service-title-row">
+                    <span class="service-name">Saç Kesimi</span>
+                    <span class="duration-pill">30 dk</span>
+                  </div>
+                  <div class="service-sub">Yıkama ve fön dahil klasik veya modern kesim</div>
+                </div>
+                <div class="check-circle">✓</div>
+              </div>
+
+              <div class="service-item">
+                <div class="service-icon-box">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17L19 3l2 2L7 19z"/><path d="M3 21l4-4"/></svg>
+                </div>
+                <div class="service-info">
+                  <div class="service-title-row">
+                    <span class="service-name">Sakal Kesimi</span>
+                    <span class="duration-pill">20 dk</span>
+                  </div>
+                  <div class="service-sub">Sıcak havlu, şekillendirme ve ustura tıraşı</div>
+                </div>
+                <div class="check-circle"></div>
+              </div>
+
+              <div class="service-item">
+                <div class="service-icon-box">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="4" width="10" height="15" rx="3"/><line x1="9" y1="2" x2="9" y2="4"/><line x1="15" y1="2" x2="15" y2="4"/></svg>
+                </div>
+                <div class="service-info">
+                  <div class="service-title-row">
+                    <span class="service-name">Saç Sakal Kesimi</span>
+                    <span class="duration-pill">45 dk</span>
+                  </div>
+                  <div class="service-sub">Saç kesimi, sakal tasarımı ve bakım toniği</div>
+                </div>
+                <div class="check-circle"></div>
+              </div>
+
+              <div class="service-item">
+                <div class="service-icon-box">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/></svg>
+                </div>
+                <div class="service-info">
+                  <div class="service-title-row">
+                    <span class="service-name">Cilt Bakımı</span>
+                    <span class="duration-pill">25 dk</span>
+                  </div>
+                  <div class="service-sub">Buhar, siyah maske ve ferahlatıcı cilt bakımı</div>
+                </div>
+                <div class="check-circle"></div>
+              </div>
+
+              <div class="service-item">
+                <div class="service-icon-box">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M9 14s1.5 2 3 2 3-2 3-2"/></svg>
+                </div>
+                <div class="service-info">
+                  <div class="service-title-row">
+                    <span class="service-name">Çocuk Tıraşı</span>
+                    <span class="duration-pill">25 dk</span>
+                  </div>
+                  <div class="service-sub">Özenli ve sabırlı çocuk saç kesimi</div>
+                </div>
+                <div class="check-circle"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="primary-btn">Gün ve Saat Seç →</div>
+        </div>
+        <div class="bottom-nav">
+          <div class="nav-tab active"><div class="nav-pill">✂</div><span>Randevu</span></div>
+          <div class="nav-tab"><div class="nav-pill">📅</div><span>Randevular</span></div>
+          <div class="nav-tab"><div class="nav-pill">👥</div><span>Personel</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. GÜN VE SAAT SEÇİMİ -->
+    <section class="screen-wrapper">
+      <div class="screen-meta">
+        <div>
+          <div class="screen-meta-title">3 · Gün ve Saat Seçimi</div>
+          <div class="screen-meta-sub">Canlı dolu saatler ve müşteri isimleri</div>
+        </div>
+        <button class="dl-btn" onclick="downloadScreen('screen-datetime', '03_raks_gun_saat')">PNG İndir</button>
+      </div>
+      <div class="phone" id="screen-datetime">
+        <div class="status-bar">
+          <span>23:20</span>
+          <div class="status-notch"></div>
+          <span>5G 92%</span>
+        </div>
+        <div class="phone-body">
+          <div class="top-header">
+            <div class="top-header-left">
+              <div class="circle-icon-btn">←</div>
+              <div>
+                <div class="eyebrow-line"><div class="eyebrow-dash"></div><span class="eyebrow">RAKS BERBER</span></div>
+                <div class="screen-h2">Gün ve Saat</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-bar">
+            <span class="step-item done"><span class="step-num">✓</span> Hizmet</span>
+            <span class="step-line" style="background:var(--pine)"></span>
+            <span class="step-item active"><span class="step-num">2</span> Gün & Saat</span>
+            <span class="step-line"></span>
+            <span class="step-item"><span class="step-num">3</span> Onay</span>
+          </div>
+
+          <div>
+            <div class="section-label">Gün Seçimi</div>
+            <div class="days-row">
+              <div class="day-chip selected"><div class="d-name">Bugün</div><div class="d-num">3 Ara</div></div>
+              <div class="day-chip"><div class="d-name">Yarın</div><div class="d-num">4 Ara</div></div>
+              <div class="day-chip"><div class="d-name">Cum</div><div class="d-num">5 Ara</div></div>
+              <div class="day-chip"><div class="d-name">Cmt</div><div class="d-num">6 Ara</div></div>
+              <div class="day-chip"><div class="d-name">Paz</div><div class="d-num">7 Ara</div></div>
+            </div>
+          </div>
+
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <div class="section-label" style="margin:0;">Saatler · Recep</div>
+              <span class="pill pill-red">2 dolu</span>
+            </div>
+            <div class="legend-row" style="margin-bottom:8px;">
+              <span><span class="legend-dot" style="background:#fff"></span>Müsait</span>
+              <span><span class="legend-dot" style="background:var(--espresso);border-color:var(--gold-glow)"></span>Seçili</span>
+              <span><span class="legend-dot" style="background:var(--crimson-soft);border-color:var(--crimson)"></span>Dolu</span>
+            </div>
+            <div class="slots-grid">
+              <div class="slot past"><span class="slot-time">10:00</span></div>
+              <div class="slot past"><span class="slot-time">10:30</span></div>
+              <div class="slot booked"><span class="slot-time">11:00</span><span class="slot-sub">Ahmet Y.</span></div>
+              <div class="slot"><span class="slot-time">11:30</span></div>
+              <div class="slot dashed"><span class="slot-time">12:00</span><span class="slot-sub">&lt;1 sa</span></div>
+              <div class="slot booked"><span class="slot-time">12:30</span><span class="slot-sub">Mehmet K.</span></div>
+              <div class="slot"><span class="slot-time">13:00</span></div>
+              <div class="slot"><span class="slot-time">13:30</span></div>
+              <div class="slot"><span class="slot-time">14:00</span></div>
+              <div class="slot selected"><span class="slot-time">14:30</span><span class="slot-sub">Seçili</span></div>
+              <div class="slot"><span class="slot-time">15:00</span></div>
+              <div class="slot"><span class="slot-time">15:30</span></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-label">Bugün · Dolu Randevular (2)</div>
+            <div class="raks-card" style="padding:10px; gap:8px;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="pill pill-red" style="font-size:11px; padding:4px 8px;">11:00</span>
+                <div>
+                  <div style="font-size:12px; font-weight:700;">Ahmet Yılmaz</div>
+                  <div class="helper-txt">Saç Kesimi · Recep</div>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="pill pill-red" style="font-size:11px; padding:4px 8px;">12:30</span>
+                <div>
+                  <div style="font-size:12px; font-weight:700;">Mehmet Kaya</div>
+                  <div class="helper-txt">Saç Sakal Kesimi · Recep</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="primary-btn">Randevu Özetine Geç (14:30) →</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. RANDEVU ÖZETİ -->
+    <section class="screen-wrapper">
+      <div class="screen-meta">
+        <div>
+          <div class="screen-meta-title">4 · Randevu Özeti</div>
+          <div class="screen-meta-sub">Bilet kartı, hatırlatıcı ve berbere not</div>
+        </div>
+        <button class="dl-btn" onclick="downloadScreen('screen-summary', '04_raks_ozet')">PNG İndir</button>
+      </div>
+      <div class="phone" id="screen-summary">
+        <div class="status-bar">
+          <span>23:20</span>
+          <div class="status-notch"></div>
+          <span>5G 92%</span>
+        </div>
+        <div class="phone-body">
+          <div class="top-header">
+            <div class="top-header-left">
+              <div class="circle-icon-btn">←</div>
+              <div>
+                <div class="eyebrow-line"><div class="eyebrow-dash"></div><span class="eyebrow">RAKS BERBER</span></div>
+                <div class="screen-h2">Randevu Özeti</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-bar">
+            <span class="step-item done"><span class="step-num">✓</span> Hizmet</span>
+            <span class="step-line" style="background:var(--pine)"></span>
+            <span class="step-item done"><span class="step-num">✓</span> Gün & Saat</span>
+            <span class="step-line" style="background:var(--pine)"></span>
+            <span class="step-item active"><span class="step-num">3</span> Onay</span>
+          </div>
+
+          <div class="ticket">
+            <div class="ticket-top">
+              <div class="ticket-icon">✂</div>
+              <div>
+                <div style="font-size:15px; font-weight:700;">Saç Kesimi</div>
+                <div style="font-size:11px; color:var(--gold-glow);">30 dk · Bugün, 3 Ara · 14:30</div>
+              </div>
+            </div>
+            <div class="ticket-body">
+              <div class="kv-row"><span class="k">Ad Soyad</span><span class="v">Recep Aktaş</span></div>
+              <div class="kv-row"><span class="k">Telefon</span><span class="v">0545 732 37 00</span></div>
+              <div class="divider"></div>
+              <div class="kv-row">
+                <span class="k">Berber</span>
+                <span class="v" style="display:flex;align-items:center;gap:6px;">
+                  <span class="avatar" style="width:24px;height:24px;font-size:10px;background:var(--brass);color:#fff;">R</span>
+                  Recep
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-label">Randevu Hatırlatıcısı</div>
+            <div class="raks-card">
+              <div class="chip-wrap">
+                <span class="opt-chip">Kapalı</span>
+                <span class="opt-chip">15 dk önce</span>
+                <span class="opt-chip">30 dk önce</span>
+                <span class="opt-chip selected">1 saat önce</span>
+              </div>
+              <div class="helper-txt">Randevudan 1 saat önce telefonuna hatırlatma bildirimi gönderilir.</div>
+            </div>
+          </div>
+
+          <div class="input-box" style="background:var(--card); padding:10px 12px;">
+            <div>
+              <span class="input-label">Berbere Not (İsteğe bağlı)</span>
+              <span class="input-placeholder">Örn. Ense doğal kalsın, yanlar 2 numara</span>
+            </div>
+          </div>
+
+          <div class="helper-txt">Randevuya 1 saatten fazla varsa istediğin zaman iptal edebilirsin. 1 saatten az kaldığında iptal edilemez.</div>
+
+          <div class="primary-btn" style="margin-top:auto;">Randevuyu Onayla ✓</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. RANDEVU ALINDI (BAŞARI) -->
+    <section class="screen-wrapper">
+      <div class="screen-meta">
+        <div>
+          <div class="screen-meta-title">5 · Randevu Onayı</div>
+          <div class="screen-meta-sub">Başarı kartı, takvim ve hızlı iletişim</div>
+        </div>
+        <button class="dl-btn" onclick="downloadScreen('screen-success', '05_raks_basari')">PNG İndir</button>
+      </div>
+      <div class="phone" id="screen-success">
+        <div class="status-bar">
+          <span>23:20</span>
+          <div class="status-notch"></div>
+          <span>5G 92%</span>
+        </div>
+        <div class="phone-body" style="align-items: center; justify-content: center; gap: 11px;">
+          <div style="width:72px;height:72px;border-radius:50%;background:var(--pine-soft);border:2px solid var(--gold-glow);display:flex;align-items:center;justify-content:center;">
+            <div style="width:52px;height:52px;border-radius:50%;background:var(--pine);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;">✓</div>
+          </div>
+          <div class="eyebrow">RAKS BERBER</div>
+          <div style="font-size:22px;font-weight:800;letter-spacing:-0.4px;">Randevun alındı</div>
+
+          <div class="ticket" style="width:100%;">
+            <div class="ticket-top">
+              <div class="ticket-icon">✂</div>
+              <div>
+                <div style="font-size:14px; font-weight:700;">Bugün, 3 Ara · 14:30</div>
+                <div style="font-size:11px; color:var(--gold-glow);">Saç Kesimi · Recep</div>
+              </div>
+            </div>
+            <div class="ticket-body">
+              <div style="font-size:13px;font-weight:700;">Müşteri: Recep Aktaş</div>
+              <div><span class="pill pill-green">🔔 Hatırlatıcı aktif (1 saat önce)</span></div>
+            </div>
+          </div>
+
+          <div class="secondary-btn" style="border-color:var(--brass);color:var(--brass);">Cihaz Takvimine Ekle</div>
+          <div class="primary-btn">Randevularım & Dolu Saatler</div>
+          <div class="secondary-btn">Yeni randevu al</div>
+
+          <div class="raks-card" style="width:100%; padding:10px;">
+            <div class="section-label" style="margin:0;">Hızlı İletişim</div>
+            <div class="helper-txt">Değişiklik veya yol tarifi için doğrudan ulaşabilirsiniz.</div>
+            <div class="btn-row">
+              <div class="btn-call">📞 Hemen Ara</div>
+              <div class="btn-whatsapp">💬 WhatsApp</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. DOLU RANDEVULAR -->
+    <section class="screen-wrapper">
+      <div class="screen-meta">
+        <div>
+          <div class="screen-meta-title">6 · Dolu Randevular</div>
+          <div class="screen-meta-sub">Tüm cihazlardan anlık randevu listesi</div>
+        </div>
+        <button class="dl-btn" onclick="downloadScreen('screen-appointments', '06_raks_randevular')">PNG İndir</button>
+      </div>
+      <div class="phone" id="screen-appointments">
+        <div class="status-bar">
+          <span>23:20</span>
+          <div class="status-notch"></div>
+          <span>5G 92%</span>
+        </div>
+        <div class="phone-body">
+          <div class="top-header">
+            <div>
+              <div class="eyebrow-line"><div class="eyebrow-dash"></div><span class="eyebrow">RAKS BERBER</span></div>
+              <div class="screen-h2">Dolu Randevular</div>
+            </div>
+            <div class="circle-icon-btn" style="color: var(--brass); font-weight: 800; font-size: 13px;">i</div>
+          </div>
+
+          <div class="input-box">
+            <span class="input-placeholder">🔍 Ad soyad, berber veya hizmet ara...</span>
+          </div>
+
+          <div class="chip-wrap" style="flex-wrap: nowrap; overflow: hidden;">
+            <span class="opt-chip selected">Dolu Randevular</span>
+            <span class="opt-chip">Benim Randevularım</span>
+            <span class="opt-chip">Tümü</span>
+          </div>
+
+          <div class="raks-card" style="gap:7px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <div class="service-icon-box" style="width:30px;height:30px;">✂</div>
+                <span style="font-size:13px;font-weight:700;">Bugün, 3 Ara · 14:30</span>
+              </div>
+              <span class="pill pill-green">Onaylandı</span>
+            </div>
+            <div style="font-size:13px;font-weight:800;">👤 Recep Aktaş</div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="avatar" style="width:22px;height:22px;font-size:9px;">R</div>
+              <span class="helper-txt">Saç Kesimi · Recep</span>
+            </div>
+            <div class="divider"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="opt-chip" style="background:var(--gold-soft);border-color:var(--brass);padding:5px 9px;">🔔 Hatırlatıcı: 1 saat önce</span>
+              <span style="color:var(--brass);font-size:15px;">📅</span>
+            </div>
+            <div class="secondary-btn" style="border-color:var(--crimson);color:var(--crimson);padding:8px;">Randevuyu iptal et</div>
+          </div>
+
+          <div class="raks-card" style="gap:7px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <div class="service-icon-box" style="width:30px;height:30px;">💈</div>
+                <span style="font-size:13px;font-weight:700;">Bugün, 3 Ara · 12:30</span>
+              </div>
+              <span class="pill pill-gold">Tamamlandı</span>
+            </div>
+            <div style="font-size:13px;font-weight:800;">👤 Mehmet Kaya</div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="avatar" style="width:22px;height:22px;font-size:9px;">R</div>
+              <span class="helper-txt">Saç Sakal Kesimi · Recep</span>
+            </div>
+            <div class="secondary-btn" style="border-color:var(--espresso);padding:8px;">Tekrar Randevu Al</div>
+          </div>
+        </div>
+        <div class="bottom-nav">
+          <div class="nav-tab"><div class="nav-pill">✂</div><span>Randevu</span></div>
+          <div class="nav-tab active"><div class="nav-pill">📅</div><span>Randevular</span></div>
+          <div class="nav-tab"><div class="nav-pill">👥</div><span>Personel</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. PERSONEL YÖNETİMİ -->
+    <section class="screen-wrapper">
+      <div class="screen-meta">
+        <div>
+          <div class="screen-meta-title">7 · Personel Yönetimi</div>
+          <div class="screen-meta-sub">Dükkan duyurusu, berberler ve yeni ekleme</div>
+        </div>
+        <button class="dl-btn" onclick="downloadScreen('screen-staff', '07_raks_personel')">PNG İndir</button>
+      </div>
+      <div class="phone" id="screen-staff">
+        <div class="status-bar">
+          <span>23:20</span>
+          <div class="status-notch"></div>
+          <span>5G 92%</span>
+        </div>
+        <div class="phone-body">
+          <div class="top-header">
+            <div>
+              <div class="eyebrow-line"><div class="eyebrow-dash"></div><span class="eyebrow">RAKS BERBER</span></div>
+              <div class="screen-h2">Personel</div>
+            </div>
+            <div class="circle-icon-btn" style="color: var(--brass); font-weight: 800; font-size: 13px;">i</div>
+          </div>
+
+          <div>
+            <div class="section-label">Dükkan Yönetimi (Yönetici)</div>
+            <div class="raks-card" style="padding:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                  <div style="font-size:12px;font-weight:700;">Dükkan Randevuya Açık</div>
+                  <div class="helper-txt">Müşteriler yeni randevu alabilir.</div>
+                </div>
+                <div class="switch-mock"><div class="switch-knob"></div></div>
+              </div>
+              <div class="input-box"><span class="input-placeholder">Dükkan Duyurusu (İsteğe bağlı)</span></div>
+              <div class="primary-btn" style="padding:9px;font-size:12px;">Duyuru ve Durumu Kaydet</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-label">Personel Listesi (2)</div>
+            <div class="raks-card" style="padding:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div style="display:flex;align-items:center;gap:9px;">
+                  <div class="avatar" style="width:42px;height:42px;background:var(--brass);color:#fff;">R</div>
+                  <div>
+                    <div style="font-size:13px;font-weight:700;">Recep</div>
+                    <div class="helper-txt">Kurucu Usta Berber</div>
+                    <div style="font-size:10px;color:var(--brass);font-weight:700;">🕒 09:00 - 23:00 · Bugün 2 randevu</div>
+                  </div>
+                </div>
+                <div class="switch-mock"><div class="switch-knob"></div></div>
+              </div>
+              <div class="btn-row">
+                <div class="secondary-btn" style="flex:1;border-color:var(--brass);color:var(--brass);padding:7px;font-size:11px;">Fotoğrafı Değiştir</div>
+                <div class="secondary-btn" style="width:auto;border-color:var(--crimson);color:var(--crimson);padding:7px 12px;font-size:11px;">Çıkar</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-label">Yeni Personel Ekle</div>
+            <div class="raks-card" style="padding:10px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="avatar" style="width:42px;height:42px;border-color:var(--brass);">📷</div>
+                <div style="font-size:11px;font-weight:600;">Personel Fotoğrafı Ekle</div>
+              </div>
+              <div class="input-box"><span class="input-placeholder">Yeni personel adı soyadı *</span></div>
+              <div class="primary-btn" style="padding:9px;font-size:12px;">+ Personel Ekle</div>
+            </div>
+          </div>
+        </div>
+        <div class="bottom-nav">
+          <div class="nav-tab"><div class="nav-pill">✂</div><span>Randevu</span></div>
+          <div class="nav-tab"><div class="nav-pill">📅</div><span>Randevular</span></div>
+          <div class="nav-tab active"><div class="nav-pill">👥</div><span>Personel</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. DÜKKAN & HESAP BİLGİSİ SHEET -->
+    <section class="screen-wrapper">
+      <div class="screen-meta">
+        <div>
+          <div class="screen-meta-title">8 · Dükkan & Hesap Paneli</div>
+          <div class="screen-meta-sub">(i) bilgi butonuna basıldığında açılır</div>
+        </div>
+        <button class="dl-btn" onclick="downloadScreen('screen-info', '08_raks_dukkan_bilgisi')">PNG İndir</button>
+      </div>
+      <div class="phone" id="screen-info">
+        <div class="status-bar">
+          <span>23:20</span>
+          <div class="status-notch"></div>
+          <span>5G 92%</span>
+        </div>
+        <div class="phone-body" style="background: rgba(27,26,23,0.45); justify-content: flex-end; padding: 0;">
+          <div style="background: var(--sand); border-radius: 24px 24px 0 0; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="width: 38px; height: 4px; background: var(--border); border-radius: 999px; margin: 0 auto 4px;"></div>
+            <div>
+              <div class="section-label">Dükkan ve Hesap</div>
+              <div class="screen-h2">Raks Berber</div>
+            </div>
+
+            <div class="raks-card" style="gap:10px;">
+              <div>
+                <div style="font-size:12px;font-weight:700;">✓ Yönetici Hesabı (sinasitokerr.is@gmail.com)</div>
+                <div class="helper-txt">Raks Ziyaret Sayısı: 3 randevu</div>
+              </div>
+              <div class="divider"></div>
+              <div>
+                <div style="font-size:12px;font-weight:700;">🕒 Çalışma Saatleri</div>
+                <div class="helper-txt">Her gün · 09:00 - 23:00</div>
+              </div>
+              <div class="divider"></div>
+              <div>
+                <div style="font-size:12px;font-weight:700;">📍 Adres</div>
+                <div class="helper-txt">Raks Berber Salonu</div>
+              </div>
+              <div class="divider"></div>
+              <div>
+                <div style="font-size:12px;font-weight:700;">📞 Telefon & WhatsApp</div>
+                <div class="helper-txt">+90 545 732 37 00</div>
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <div class="primary-btn" style="flex:1;padding:11px;font-size:12px;">📞 Dükkanı Ara</div>
+              <div class="secondary-btn" style="flex:1;border-color:var(--pine);color:var(--pine);padding:11px;font-size:12px;">💬 WhatsApp</div>
+            </div>
+
+            <div class="secondary-btn" style="border-color:var(--crimson);color:var(--crimson);">Google Hesabından Çıkış Yap</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    function inlineStyles(source, target) {
+      const computed = window.getComputedStyle(source);
+      let css = '';
+      for (let i = 0; i < computed.length; i++) {
+        const prop = computed[i];
+        css += `${prop}:${computed.getPropertyValue(prop)};`;
+      }
+      target.style.cssText = css;
+      for (let i = 0; i < source.children.length; i++) {
+        if (target.children[i]) {
+          inlineStyles(source.children[i], target.children[i]);
+        }
+      }
+    }
+
+    async function downloadScreen(elementId, filename) {
+      const node = document.getElementById(elementId);
+      if (!node) return;
+      const rect = node.getBoundingClientRect();
+      const width = Math.ceil(rect.width);
+      const height = Math.ceil(rect.height);
+
+      const clone = node.cloneNode(true);
+      inlineStyles(node, clone);
+      clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+
+      const svgData = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="${width * 2}" height="${height * 2}" viewBox="0 0 ${width} ${height}">
+          <foreignObject width="100%" height="100%">
+            ${new XMLSerializer().serializeToString(clone)}
+          </foreignObject>
+        </svg>
+      `;
+
+      const img = new Image();
+      const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+
+      await new Promise((resolve) => {
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = width * 2;
+          canvas.height = height * 2;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          URL.revokeObjectURL(url);
+          const a = document.createElement('a');
+          a.download = filename + '.png';
+          a.href = canvas.toDataURL('image/png');
+          a.click();
+          resolve();
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve();
+        };
+        img.src = url;
+      });
+    }
+
+    async function downloadAllPng() {
+      const list = [
+        ['screen-auth', '01_raks_giris'],
+        ['screen-booking', '02_raks_randevu_hizmet'],
+        ['screen-datetime', '03_raks_gun_saat'],
+        ['screen-summary', '04_raks_ozet'],
+        ['screen-success', '05_raks_basari'],
+        ['screen-appointments', '06_raks_randevular'],
+        ['screen-staff', '07_raks_personel'],
+        ['screen-info', '08_raks_dukkan_bilgisi']
+      ];
+      for (const [id, name] of list) {
+        await downloadScreen(id, name);
+        await new Promise(r => setTimeout(r, 250));
+      }
+    }
+  </script>
+</body>
+</html>

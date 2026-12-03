@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Raks</string>
+    <string name="brand_name">Raks</string>
+    <string name="tab_booking">Randevu</string>
+    <string name="tab_appointments">Randevular</string>
+    <string name="tab_staff">Personel</string>
+    <string name="title_booking">Randevu Al</string>
+    <string name="title_datetime">Gün ve Saat</string>
+    <string name="title_summary">Randevu Özeti</string>
+    <string name="title_confirmed">Randevun alındı</string>
+    <string name="title_appointments">Dolu Randevular</string>
+    <string name="title_staff">Personel</string>
+    <string name="cash_only_banner">Online ödeme yok. Ücreti dükkanda nakit ödersin.</string>
+    <string name="smoking_area_note">Dükkanda sigara içilebilen bir alan var.</string>
+    <string name="cancel_rule_note">Randevuya 1 saatten fazla varsa istediğin zaman iptal edebilirsin. 1 saatten az kaldığında iptal edilemez.</string>
+    <string name="min_staff_note">En az 1 personel kalmalı. Son personel çıkarılamaz.</string>
+    <string name="reminder_channel_name">Randevu Hatırlatıcıları</string>
+    <string name="reminder_channel_desc">Raks Berber randevu yaklaşma bildirimleri</string>
+    <string name="review_channel_name">Yorum ve Değerlendirme</string>
+    <string name="review_channel_desc">Randevu sonrası deneyim ve Google yorum bildirimleri</string>
+</resources>

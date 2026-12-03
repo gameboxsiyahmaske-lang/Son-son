@@ -1,0 +1,8 @@
+{
+  "name": "Raks Berber",
+  "description": "Raks Berber – Randevu alma, tüm cihazlarda senkronize dolu saatler, personel fotoğraf yönetimi ve randevu hatırlatıcıları.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

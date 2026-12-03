@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer profile, contact info, favorite barber, preferred styles, and visit counter.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "fullName": { "type": "string", "description": "Customer full name (Ad Soyad)." },
+        "phone": { "type": "string", "description": "Optional private phone number." },
+        "preferredHairStyle": { "type": "string", "description": "Preferred hair style." },
+        "preferredBeardStyle": { "type": "string", "description": "Preferred beard style." },
+        "favoriteStaffId": { "type": "string", "description": "Favorite barber ID." },
+        "visitCount": { "type": "integer", "description": "Total completed or booked appointments." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "fullName", "preferredHairStyle", "preferredBeardStyle", "visitCount", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Barbershop staff profile with optional compressed JPEG photo synced across devices.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "description": "Shop identifier ('raks_main')." },
+        "name": { "type": "string", "description": "Barber display name." },
+        "role": { "type": "string", "description": "Barber specialty or title." },
+        "workingHours": { "type": "string", "description": "Working hours label." },
+        "photoBase64": { "type": "string", "description": "Optional compressed JPEG photo in Base64." },
+        "active": { "type": "boolean", "description": "Whether barber is accepting bookings." },
+        "createdByUid": { "type": "string", "description": "UID of creator." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["shopId", "name", "role", "workingHours", "active", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Shared barbershop appointment showing customer name, service, barber, slot, and cash-only fee.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "description": "Shop identifier ('raks_main')." },
+        "userId": { "type": "string", "description": "UID of customer who booked." },
+        "customerName": { "type": "string", "description": "Customer full name (Ad Soyad)." },
+        "serviceId": { "type": "string", "description": "Service catalog ID." },
+        "serviceName": { "type": "string", "description": "Service display name." },
+        "priceTl": { "type": "integer", "description": "Cash price in Turkish Lira." },
+        "durationMinutes": { "type": "integer", "description": "Duration in minutes." },
+        "hairStyle": { "type": "string", "description": "Selected hair style." },
+        "beardStyle": { "type": "string", "description": "Selected beard style." },
+        "staffId": { "type": "string", "description": "Selected barber ID." },
+        "staffName": { "type": "string", "description": "Selected barber name." },
+        "dateIso": { "type": "string", "description": "Date in yyyy-MM-dd format." },
+        "timeSlot": { "type": "string", "description": "Time slot in HH:mm format." },
+        "startEpochMillis": { "type": "integer", "description": "Start epoch time in milliseconds." },
+        "note": { "type": "string", "description": "Optional customer note." },
+        "status": { "type": "string", "enum": ["CONFIRMED", "CANCELLED"], "description": "Appointment status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["shopId", "userId", "customerName", "serviceId", "serviceName", "priceTl", "durationMinutes", "hairStyle", "beardStyle", "staffId", "staffName", "dateIso", "timeSlot", "startEpochMillis", "status", "createdAt", "updatedAt"]
+    },
+    "SlotLock": {
+      "title": "SlotLock",
+      "description": "Atomic slot lock document keyed by staffId_dateIso_timeSlot to prevent double-booking.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "userId": { "type": "string" },
+        "appointmentId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "staffId": { "type": "string" },
+        "dateIso": { "type": "string" },
+        "timeSlot": { "type": "string" },
+        "status": { "type": "string", "enum": ["CONFIRMED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "userId", "appointmentId", "customerName", "staffId", "dateIso", "timeSlot", "status", "createdAt", "updatedAt"]
+    },
+    "BarberBlock": {
+      "title": "BarberBlock",
+      "description": "Admin-managed break or closed slot block for a barber.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "staffId": { "type": "string" },
+        "staffName": { "type": "string" },
+        "dateIso": { "type": "string" },
+        "timeSlot": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "staffId", "staffName", "dateIso", "timeSlot", "reason", "createdByUid", "createdAt"]
+    },
+    "ShopSettings": {
+      "title": "ShopSettings",
+      "description": "Shop-wide announcement banner and open/closed toggle.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "announcement": { "type": "string" },
+        "shopOpen": { "type": "boolean" },
+        "updatedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "announcement", "shopOpen", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "ShopReview": {
+      "title": "ShopReview",
+      "description": "Customer review and star rating displayed in-app and shared to Google Maps.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "staffName": { "type": "string" },
+        "serviceName": { "type": "string" },
+        "redirectedToGoogle": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "userId", "authorName", "rating", "comment", "redirectedToGoogle", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profiles and style/loyalty preferences."
+    },
+    "/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Shared barbershop staff roster and synced photos."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Shared live barbershop appointments visible with customer names."
+    },
+    "/slot_locks/{lockId}": {
+      "schema": { "$ref": "#/entities/SlotLock" },
+      "description": "Transactional slot locks preventing concurrent double-booking."
+    },
+    "/barber_blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/BarberBlock" },
+      "description": "Barber break and closed-hour blocks."
+    },
+    "/shop_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ShopSettings" },
+      "description": "Shop announcement and open status."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ShopReview" },
+      "description": "Shared customer reviews and ratings for Raks Berber."
+    }
+  }
+}
