@@ -387,5 +387,21 @@ service cloud.firestore {
       allow get: if isSignedIn() && request.auth.uid == uid;
       allow list, write: if false;
     }
+
+    // 8. Non-PII Public Storefront Mirror (for Web App landing page before sign-in)
+    match /public_shop/{shopDocId} {
+      allow get: if shopDocId == 'raks_main';
+      allow list: if false;
+      allow create, update: if isSignedIn() &&
+                               isAdmin() &&
+                               shopDocId == 'raks_main' &&
+                               incoming().shopId == 'raks_main' &&
+                               incoming().shopOpen is bool &&
+                               incoming().showPrices is bool &&
+                               incoming().updatedByUid == request.auth.uid &&
+                               incoming().updatedAt is timestamp &&
+                               incoming().updatedAt <= request.time;
+      allow delete: if false;
+    }
   }
 }

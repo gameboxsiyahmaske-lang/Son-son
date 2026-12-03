@@ -76,7 +76,7 @@ fun DownloadScreen(
         } else {
             "https://$trimmed"
         }
-        return fullUrl.replace("ais-pre-", "ais-dev-")
+        return fullUrl
     }
 
     val defaultWebUrl = BarberCatalog.WEB_APP_URL

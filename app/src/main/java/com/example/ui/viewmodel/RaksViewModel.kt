@@ -96,6 +96,7 @@ class RaksViewModel(
     private val scheduledReviewNotificationIds = mutableSetOf<String>()
     private var profilePrefilled = false
     private var adminStaffChecked = false
+    private var publicMirrorSynced = false
     private val prefs by lazy {
         appContext.getSharedPreferences("raks_prefs", Context.MODE_PRIVATE)
     }
@@ -368,6 +369,10 @@ class RaksViewModel(
         viewModelScope.launch {
             combine(userRole, staffState) { role, state -> role to state }
                 .collect { (role, state) ->
+                    if (role == UserRole.ADMIN && !publicMirrorSynced) {
+                        publicMirrorSynced = true
+                        runCatching { repository.syncPublicShopMirror() }
+                    }
                     if (!adminStaffChecked &&
                         role == UserRole.ADMIN &&
                         state is UiState.Success &&

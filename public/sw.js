@@ -1,8 +1,10 @@
-const CACHE_NAME = 'raks-berber-v2';
+const CACHE_NAME = 'raks-berber-v3';
 const STATIC_ASSETS = [
   './',
   './index.html',
+  './app.js',
   './manifest.json',
+  './qrcode.min.js',
   './assets/aistudio/file_00000000f9c08243921fb38050845ace_f4678afd.png'
 ];
 
@@ -25,25 +27,28 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Pass through Firestore / Firebase network calls directly
+  const url = event.request.url;
   if (
-    event.request.url.includes('firestore.googleapis.com') ||
-    event.request.url.includes('identitytoolkit') ||
-    event.request.url.includes('google.com')
+    event.request.method !== 'GET' ||
+    url.includes('firestore.googleapis.com') ||
+    url.includes('identitytoolkit') ||
+    url.includes('securetoken') ||
+    url.includes('googleapis.com') ||
+    url.includes('gstatic.com') ||
+    url.includes('google.com')
   ) {
     return;
   }
 
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request).catch(() => {
-        if (event.request.mode === 'navigate') {
-          return caches.match('./index.html');
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
-      });
-    })
+        return res;
+      })
+      .catch(() => caches.match(event.request).then((cached) => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined)))
   );
 });

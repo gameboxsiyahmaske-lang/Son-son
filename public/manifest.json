@@ -1,13 +1,13 @@
 {
   "name": "Raks Berber",
   "short_name": "Raks Berber",
-  "description": "Raks Berber online randevu, berber kadrosu ve hizmet yönetim uygulaması.",
-  "start_url": "./index.html",
+  "description": "Raks Berber online randevu, müşteri sadakat, personel ve yönetici uygulaması.",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#090807",
-  "theme_color": "#D8A444",
+  "theme_color": "#090807",
   "icons": [
     {
       "src": "./assets/aistudio/file_00000000f9c08243921fb38050845ace_f4678afd.png",

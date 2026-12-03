@@ -982,6 +982,7 @@ class RaksFirestoreRepository(
             if (isOwnerAdmin && !cleanEmail.isNullOrBlank()) {
                 addAdminEmailInternal(uid, cleanEmail)
             }
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1005,6 +1006,7 @@ class RaksFirestoreRepository(
                     )
                 )
                 .await()
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1027,6 +1029,7 @@ class RaksFirestoreRepository(
                     )
                 )
                 .await()
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1072,6 +1075,7 @@ class RaksFirestoreRepository(
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             db.collection("staff").document(staff.id).update(updates).await()
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1096,6 +1100,7 @@ class RaksFirestoreRepository(
                     )
                 )
                 .await()
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1120,6 +1125,7 @@ class RaksFirestoreRepository(
                 removeAdminEmailInternalIfPresent(uid, staff.email.trim().lowercase())
             }
             db.collection("staff").document(staff.id).delete().await()
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1224,6 +1230,7 @@ class RaksFirestoreRepository(
             }
 
             saveAdminEmailsList(docRef, snap.exists(), uid, remaining)
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1280,26 +1287,36 @@ class RaksFirestoreRepository(
         val path = "barber_blocks"
         return try {
             val uid = requireUserId()
-            val batch = db.batch()
-            for (slot in BarberCatalog.timeSlots) {
-                val blockId = "blk_${staff.id}_${dateIso}_${slot.replace(":", "")}"
-                val docRef = db.collection("barber_blocks").document(blockId)
-                batch.set(
-                    docRef,
-                    mapOf(
-                        "shopId" to StaffModel.SHOP_ID,
-                        "staffId" to staff.id,
-                        "staffName" to staff.name,
-                        "dateIso" to dateIso,
-                        "timeSlot" to slot,
-                        "reason" to reason.take(60),
-                        "isFullDay" to true,
-                        "createdByUid" to uid,
-                        "createdAt" to FieldValue.serverTimestamp()
+            val existingSnap = db.collection("barber_blocks")
+                .whereEqualTo("shopId", StaffModel.SHOP_ID)
+                .whereEqualTo("staffId", staff.id)
+                .whereEqualTo("dateIso", dateIso)
+                .get()
+                .await()
+            val existingSlots = existingSnap.documents.mapNotNull { it.getString("timeSlot") }.toSet()
+            val missingSlots = BarberCatalog.timeSlots.filter { it !in existingSlots }
+            if (missingSlots.isNotEmpty()) {
+                val batch = db.batch()
+                for (slot in missingSlots) {
+                    val blockId = "blk_${staff.id}_${dateIso}_${slot.replace(":", "")}"
+                    val docRef = db.collection("barber_blocks").document(blockId)
+                    batch.set(
+                        docRef,
+                        mapOf(
+                            "shopId" to StaffModel.SHOP_ID,
+                            "staffId" to staff.id,
+                            "staffName" to staff.name,
+                            "dateIso" to dateIso,
+                            "timeSlot" to slot,
+                            "reason" to reason.take(60),
+                            "isFullDay" to true,
+                            "createdByUid" to uid,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
                     )
-                )
+                }
+                batch.commit().await()
             }
-            batch.commit().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1483,6 +1500,7 @@ class RaksFirestoreRepository(
             }
 
             saveAdminEmailsList(docRef, snap.exists(), uid, remaining)
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1541,6 +1559,7 @@ class RaksFirestoreRepository(
                     )
                 ).await()
             }
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1609,6 +1628,7 @@ class RaksFirestoreRepository(
                     )
                 ).await()
             }
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1649,6 +1669,7 @@ class RaksFirestoreRepository(
                     )
                 ).await()
             }
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1752,6 +1773,7 @@ class RaksFirestoreRepository(
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1788,6 +1810,7 @@ class RaksFirestoreRepository(
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1805,6 +1828,7 @@ class RaksFirestoreRepository(
                 throw IllegalStateException("En az 1 hizmet kalmalıdır.")
             }
             db.collection("services").document(serviceId).delete().await()
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1878,6 +1902,7 @@ class RaksFirestoreRepository(
             ).filterValues { it != null }
 
             docRef.set(payload).await()
+            runCatching { syncPublicShopMirror() }
             Result.success(
                 ShopReviewModel(
                     id = docId,
@@ -1907,6 +1932,7 @@ class RaksFirestoreRepository(
                 "Sadece kendi yorumunuzu silebilirsiniz."
             }
             db.collection("reviews").document(review.id).delete().await()
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1946,5 +1972,93 @@ class RaksFirestoreRepository(
         } catch (_: Exception) {
             null
         }
+    }
+
+    suspend fun syncPublicShopMirror() {
+        val uid = auth.currentUser?.uid ?: return
+        val settingsSnap = db.collection("shop_settings").document(StaffModel.SHOP_ID).get().await()
+        val settings = if (settingsSnap.exists()) {
+            settingsSnap.toObject(ShopSettingsModel::class.java)
+        } else {
+            null
+        }
+        if (!isCurrentUserAdmin(settings)) return
+
+        val servicesSnap = db.collection("services")
+            .whereEqualTo("shopId", StaffModel.SHOP_ID)
+            .get()
+            .await()
+        val activeServices = servicesSnap.toObjects(ServiceModel::class.java)
+            .filter { it.active }
+            .sortedBy { it.sortOrder }
+            .map { svc ->
+                mapOf(
+                    "id" to svc.id,
+                    "name" to svc.name,
+                    "subtitle" to svc.subtitle,
+                    "durationMinutes" to svc.durationMinutes,
+                    "priceTl" to svc.priceTl,
+                    "sortOrder" to svc.sortOrder
+                )
+            }
+
+        val staffSnap = db.collection("staff")
+            .whereEqualTo("shopId", StaffModel.SHOP_ID)
+            .get()
+            .await()
+        val activeStaff = staffSnap.toObjects(StaffModel::class.java)
+            .filter { it.active }
+            .sortedBy { it.createdAt?.toDate()?.time ?: 0L }
+            .take(12)
+            .map { stf ->
+                mapOf(
+                    "id" to stf.id,
+                    "name" to stf.name,
+                    "role" to stf.role,
+                    "workingHours" to stf.workingHours,
+                    "photoBase64" to stf.photoBase64
+                ).filterValues { it != null }
+            }
+
+        val reviewsSnap = db.collection("reviews")
+            .whereEqualTo("shopId", StaffModel.SHOP_ID)
+            .get()
+            .await()
+        val recentReviews = reviewsSnap.toObjects(ShopReviewModel::class.java)
+            .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+            .take(8)
+            .map { rev ->
+                mapOf(
+                    "authorName" to rev.authorName,
+                    "rating" to rev.rating,
+                    "comment" to rev.comment,
+                    "staffName" to rev.staffName,
+                    "serviceName" to rev.serviceName
+                ).filterValues { it != null }
+            }
+
+        val mirrorPayload = mapOf(
+            "shopId" to StaffModel.SHOP_ID,
+            "shopOpen" to (settings?.shopOpen ?: true),
+            "showPrices" to (settings?.showPrices ?: true),
+            "announcement" to (settings?.announcement ?: ""),
+            "shopAddress" to (settings?.shopAddress ?: BarberCatalog.SHOP_ADDRESS),
+            "openTime" to (settings?.openTime ?: "09:00"),
+            "closeTime" to (settings?.closeTime ?: "23:00"),
+            "workingDays" to (settings?.workingDays ?: "Her Gün"),
+            "downloadPageUrl" to (settings?.downloadPageUrl ?: ""),
+            "apkDownloadUrl" to (settings?.apkDownloadUrl ?: ""),
+            "iosDownloadUrl" to (settings?.iosDownloadUrl ?: ""),
+            "latestVersionCode" to (settings?.latestVersionCode ?: 2L),
+            "latestVersionName" to (settings?.latestVersionName ?: "1.1"),
+            "updateNotes" to (settings?.updateNotes ?: ""),
+            "services" to activeServices,
+            "staff" to activeStaff,
+            "reviews" to recentReviews,
+            "updatedByUid" to uid,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+
+        db.collection("public_shop").document(StaffModel.SHOP_ID).set(mirrorPayload).await()
     }
 }
