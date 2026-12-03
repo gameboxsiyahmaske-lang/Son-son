@@ -20,6 +20,8 @@ import com.example.data.remote.UserRole
 import com.example.reminder.ReminderScheduler
 import com.example.util.DateTimeUtils
 import com.example.util.DayOption
+import com.example.util.WebAppUpdateChecker
+import com.example.util.WebAppUpdateInfo
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +94,12 @@ class RaksViewModel(
 
     private val _isSubmittingReview = MutableStateFlow(false)
     val isSubmittingReview: StateFlow<Boolean> = _isSubmittingReview.asStateFlow()
+
+    private val _webAppUpdateInfo = MutableStateFlow<WebAppUpdateInfo?>(null)
+    val webAppUpdateInfo: StateFlow<WebAppUpdateInfo?> = _webAppUpdateInfo.asStateFlow()
+
+    private val _isCheckingUpdate = MutableStateFlow(false)
+    val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate.asStateFlow()
 
     private val scheduledReviewNotificationIds = mutableSetOf<String>()
     private var profilePrefilled = false
@@ -331,6 +339,7 @@ class RaksViewModel(
             repository.ensureDefaultStaffSeeded()
             repository.ensureDefaultServicesSeeded()
         }
+        checkWebAppForUpdates(silent = true)
         viewModelScope.launch {
             activeServices.collect { services ->
                 if (services.isNotEmpty()) {
@@ -1144,6 +1153,28 @@ class RaksViewModel(
         if (isAdmin) return true
         val email = currentUserEmail.trim().lowercase()
         return email.isNotBlank() && staff.email?.trim()?.lowercase() == email
+    }
+
+    fun checkWebAppForUpdates(silent: Boolean = false) {
+        if (_isCheckingUpdate.value) return
+        viewModelScope.launch {
+            _isCheckingUpdate.value = true
+            val info = WebAppUpdateChecker.fetchLatestManifest(shopSettings.value?.downloadPageUrl)
+            if (info.checkedSuccessfully) {
+                _webAppUpdateInfo.value = info
+                if (!silent) {
+                    val installedCode = com.example.BuildConfig.VERSION_CODE.toLong()
+                    _snackbarMessage.value = if (info.versionCode > installedCode) {
+                        "Web App üzerinden yeni güncelleme bulundu: v${info.versionName}"
+                    } else {
+                        "Uygulamanız güncel (v${com.example.BuildConfig.VERSION_NAME})."
+                    }
+                }
+            } else if (!silent) {
+                _snackbarMessage.value = "Web App sürüm bilgisine şu an ulaşılamadı."
+            }
+            _isCheckingUpdate.value = false
+        }
     }
 
     fun canCancelAppointment(appointment: AppointmentModel): Boolean {

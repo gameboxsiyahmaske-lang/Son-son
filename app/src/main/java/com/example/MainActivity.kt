@@ -329,6 +329,8 @@ private fun RaksApp(
     val reviewsUiState by viewModel.reviewsState.collectAsStateWithLifecycle()
     val reviewsList by viewModel.reviewsList.collectAsStateWithLifecycle()
     val isSubmittingReview by viewModel.isSubmittingReview.collectAsStateWithLifecycle()
+    val webAppUpdateInfo by viewModel.webAppUpdateInfo.collectAsStateWithLifecycle()
+    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
 
     var showShopInfo by remember { mutableStateOf(false) }
     var showManualBookingDialog by remember { mutableStateOf(false) }
@@ -766,7 +768,8 @@ private fun RaksApp(
                                         }
                                         openWhatsApp(msg)
                                     },
-                                    onOpenManualBooking = { showManualBookingDialog = true }
+                                    onOpenManualBooking = { showManualBookingDialog = true },
+                                    webAppUpdateInfo = webAppUpdateInfo
                                 )
                             }
 
@@ -997,7 +1000,10 @@ private fun RaksApp(
                                     shopSettings = shopSettings,
                                     onShowMessage = viewModel::showMessage,
                                     onBack = { navController.popBackStack() },
-                                    onOpenShopInfo = { showShopInfo = true }
+                                    onOpenShopInfo = { showShopInfo = true },
+                                    webAppUpdateInfo = webAppUpdateInfo,
+                                    isCheckingUpdate = isCheckingUpdate,
+                                    onCheckWebAppUpdate = { viewModel.checkWebAppForUpdates(silent = false) }
                                 )
                             }
 

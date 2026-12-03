@@ -318,8 +318,9 @@ service cloud.firestore {
                        incoming().createdAt == existing().createdAt &&
                        incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'appointmentId', 'customerName', 'status', 'updatedAt']) &&
                        (
-                         (existing().status == 'CONFIRMED' && incoming().status == 'CANCELLED' && (isAdmin() || isAssignedStaff(existing().staffId) || existing().userId == request.auth.uid)) ||
-                         (existing().status == 'CANCELLED' && incoming().status == 'CONFIRMED' && incoming().userId == request.auth.uid)
+                         (existing().status == 'CONFIRMED' && incoming().status == 'CANCELLED' && existing().userId == request.auth.uid) ||
+                         (existing().status == 'CONFIRMED' && incoming().status in ['COMPLETED', 'NO_SHOW', 'CANCELLED'] && (isAdmin() || isAssignedStaff(existing().staffId))) ||
+                         (existing().status in ['CANCELLED', 'NO_SHOW'] && incoming().status == 'CONFIRMED' && incoming().userId == request.auth.uid)
                        );
       allow delete: if false;
     }

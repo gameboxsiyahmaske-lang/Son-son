@@ -1152,6 +1152,7 @@ class RaksFirestoreRepository(
                     )
                 )
                 .await()
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1453,6 +1454,7 @@ class RaksFirestoreRepository(
                     )
                 ).await()
             }
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1587,7 +1589,7 @@ class RaksFirestoreRepository(
             val docRef = db.collection("shop_settings").document(StaffModel.SHOP_ID)
             val snap = docRef.get().await()
             val cleanPage = downloadPageUrl.trim().take(300)
-            val cleanApk = apkDownloadUrl.trim().take(300)
+            val cleanApk = if (apkDownloadUrl.trim().isEmpty()) "" else BarberCatalog.resolveDirectApkUrl(apkDownloadUrl).take(300)
             val cleanIos = iosDownloadUrl.trim().take(300)
             val cleanVersionCode = latestVersionCode.coerceIn(1L, 100000L)
             val cleanVersionName = latestVersionName.trim().take(20).ifEmpty { "1.1" }
@@ -1729,6 +1731,7 @@ class RaksFirestoreRepository(
                     )
                 ).await()
             }
+            runCatching { syncPublicShopMirror() }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

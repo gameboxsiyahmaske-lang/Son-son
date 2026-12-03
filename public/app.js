@@ -45,7 +45,9 @@ const firebaseConfig = {
 const FIRESTORE_DB_ID = "ai-studio-android-sonkontr-cfdf16f6-c95b-486d-91a0-d18f39f58565";
 const SHOP_ID = "raks_main";
 const DEFAULT_ADMINS = ["gameboxsiyahmaske@gmail.com", "sinasitokerr.is@gmail.com"];
-const DEFAULT_APK_URL = "https://github.com/gameboxsiyahmaske-lang/Son-kontrol-/releases/latest";
+const DEFAULT_APK_URL = "https://github.com/gameboxsiyahmaske-lang/Son-kontrol-/releases/latest/download/raks-berber.apk";
+const WEB_APP_VERSION_CODE = 3;
+const WEB_APP_VERSION_NAME = "1.2";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -109,9 +111,9 @@ const state = {
     downloadPageUrl: "https://son-son.raksberber.workers.dev",
     apkDownloadUrl: DEFAULT_APK_URL,
     iosDownloadUrl: "https://son-son.raksberber.workers.dev?ios=1",
-    latestVersionCode: 2,
-    latestVersionName: "1.1",
-    updateNotes: "Canlı randevu, personel ve adres güncellemeleri.",
+    latestVersionCode: WEB_APP_VERSION_CODE,
+    latestVersionName: WEB_APP_VERSION_NAME,
+    updateNotes: "Doğrudan APK indirme, Web App üzerinden otomatik sürüm kontrolü ve Web App ile tam çift yönlü canlı senkronizasyon.",
     adminEmails: [...DEFAULT_ADMINS]
   },
   activeTab: "home", // home | booking | appointments | panel | reviews | profile
@@ -143,7 +145,9 @@ const state = {
   qrInstance: null,
   privateUnsubs: [],
   mirrorCheckedOnAdminLogin: false,
-  publicMirrorData: null
+  publicMirrorData: null,
+  liveManifest: null,
+  lastManifestCheckMs: 0
 };
 
 // Utilities
@@ -229,9 +233,24 @@ function getIosUrl() {
   return `${getBaseUrl()}?ios=1`;
 }
 
+function resolveDirectApkUrl(raw) {
+  const cleaned = String(raw || "").trim();
+  if (!cleaned) return DEFAULT_APK_URL;
+  const noSlash = cleaned.replace(/\/+$/, "");
+  if (noSlash.endsWith("/releases/latest")) {
+    return `${noSlash}/download/raks-berber.apk`;
+  }
+  if (noSlash.endsWith("/releases")) {
+    return `${noSlash}/latest/download/raks-berber.apk`;
+  }
+  return cleaned;
+}
+
 function getApkUrl() {
+  const manifestUrl = (state.liveManifest?.apkUrl || "").trim();
   const custom = (state.settings.apkDownloadUrl || "").trim();
-  if (custom.startsWith("http")) return custom;
+  if (custom.startsWith("http")) return resolveDirectApkUrl(custom);
+  if (manifestUrl.startsWith("http")) return resolveDirectApkUrl(manifestUrl);
   return DEFAULT_APK_URL;
 }
 
@@ -352,10 +371,10 @@ async function syncPublicShopMirror() {
       closeTime: sData.closeTime || "23:00",
       workingDays: sData.workingDays || "Her Gün",
       downloadPageUrl: sData.downloadPageUrl || "",
-      apkDownloadUrl: sData.apkDownloadUrl || "",
+      apkDownloadUrl: resolveDirectApkUrl(sData.apkDownloadUrl),
       iosDownloadUrl: sData.iosDownloadUrl || "",
-      latestVersionCode: Number(sData.latestVersionCode || 2),
-      latestVersionName: sData.latestVersionName || "1.1",
+      latestVersionCode: Math.max(WEB_APP_VERSION_CODE, Number(sData.latestVersionCode || WEB_APP_VERSION_CODE)),
+      latestVersionName: sData.latestVersionName || WEB_APP_VERSION_NAME,
       updateNotes: sData.updateNotes || "",
       services: activeServices,
       staff: activeStaff,
@@ -381,10 +400,10 @@ function applyPublicMirrorData(data) {
     closeTime: data.closeTime || "23:00",
     workingDays: data.workingDays || "Her Gün",
     downloadPageUrl: data.downloadPageUrl || state.settings.downloadPageUrl,
-    apkDownloadUrl: data.apkDownloadUrl || state.settings.apkDownloadUrl,
+    apkDownloadUrl: resolveDirectApkUrl(data.apkDownloadUrl || state.settings.apkDownloadUrl),
     iosDownloadUrl: data.iosDownloadUrl || state.settings.iosDownloadUrl,
-    latestVersionCode: data.latestVersionCode || 2,
-    latestVersionName: data.latestVersionName || "1.1",
+    latestVersionCode: Math.max(WEB_APP_VERSION_CODE, Number(data.latestVersionCode || WEB_APP_VERSION_CODE)),
+    latestVersionName: data.latestVersionName || state.settings.latestVersionName || WEB_APP_VERSION_NAME,
     updateNotes: data.updateNotes || state.settings.updateNotes
   };
   if (Array.isArray(data.services) && data.services.length > 0) {
@@ -630,12 +649,19 @@ function renderPublicStorefront() {
   document.getElementById("btn-maps-link").href =
     `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 
-  const verName = s.latestVersionName || "1.1";
+  const mf = state.liveManifest;
+  const settingsCode = Number(s.latestVersionCode || 0);
+  const mfCode = Number(mf?.versionCode || 0);
+  const verName = (mf && mfCode >= settingsCode)
+    ? (mf.versionName || WEB_APP_VERSION_NAME)
+    : (s.latestVersionName || WEB_APP_VERSION_NAME);
+  const apkNotes = (mf && mfCode >= settingsCode && mf.releaseNotes) ? mf.releaseNotes : s.updateNotes;
   document.getElementById("card-apk-badge").textContent = `v${verName} · APK`;
   document.getElementById("card-apk-title").textContent = `Android APK Doğrudan İndir (v${verName})`;
-  if (s.updateNotes) document.getElementById("card-apk-notes").textContent = s.updateNotes;
+  if (apkNotes) document.getElementById("card-apk-notes").textContent = apkNotes;
   const dlLink = document.getElementById("apk-download-link");
   dlLink.href = getApkUrl();
+  dlLink.setAttribute("download", "raks-berber.apk");
   dlLink.textContent = `APK Dosyasını İndir (v${verName}) ⬇️`;
   document.getElementById("ios-direct-link-text").textContent = getIosUrl();
 
@@ -1069,6 +1095,7 @@ async function confirmOnlineBooking() {
     const lockId = `${stf.id}_${d.dateIso}_${d.timeSlot.replace(":", "")}`;
     const apptRef = doc(db, "appointments", apptId);
     const lockRef = doc(db, "slot_locks", lockId);
+    const blockRef = doc(db, "barber_blocks", `blk_${lockId}`);
     const userRef = doc(db, "users", uid);
 
     const startEpochMillis = slotToEpochMillis(d.dateIso, d.timeSlot);
@@ -1081,8 +1108,13 @@ async function confirmOnlineBooking() {
     let pointsAwarded = 0;
 
     await runTransaction(db, async (tx) => {
+      const blockSnap = await tx.get(blockRef);
       const lockSnap = await tx.get(lockRef);
       const userSnap = await tx.get(userRef);
+
+      if (blockSnap.exists()) {
+        throw new Error("Bu saat berber tarafından mola/kapalı olarak işaretlenmiş.");
+      }
 
       if (lockSnap.exists() && lockSnap.data()?.status === "CONFIRMED") {
         throw new Error("Bu saat az önce başka bir müşteri tarafından alındı. Lütfen başka saat seçin.");
@@ -1151,9 +1183,11 @@ async function confirmOnlineBooking() {
 
       const netDelta = pointsAwarded - pointsSpent;
       if (userSnap.exists()) {
-        const nextPts = Math.max(0, currentPoints + netDelta);
+        const nextPts = Math.max(0, Math.min(1_000_000, currentPoints + netDelta));
         const userUpdate = {
           fullName: cleanName.slice(0, 80),
+          preferredHairStyle: d.hairStyle || "Fade",
+          preferredBeardStyle: !d.beardStyle || d.beardStyle === "—" ? "Ustura tıraşı" : d.beardStyle,
           favoriteStaffId: stf.id,
           visitCount: increment(1),
           loyaltyPoints: nextPts,
@@ -1214,7 +1248,6 @@ function renderAppointmentsListHtml(role) {
       if (filter === "ALL") return true;
       return (staffRec && a.staffId === staffRec.id) || a.userId === state.user.uid;
     }
-    if (filter === "BOOKED" || filter === "ALL") return true;
     return a.userId === state.user.uid;
   });
 
@@ -1311,12 +1344,70 @@ function renderAppAppointments(role) {
 
 async function cancelAppointmentById(apptId) {
   const appt = state.appointments.find(a => a.id === apptId);
-  if (!appt) return;
+  if (!appt || !state.user) return;
+  const uid = state.user.uid;
+  const role = getUserRole();
+  const staffRec = getCurrentStaffRecord();
+  const isAssigned = role === "ADMIN" || (staffRec && appt.staffId === staffRec.id);
+  if (!isAssigned && appt.userId !== uid) {
+    showToast("Sadece kendi randevunuzu iptal edebilirsiniz.", "⚠");
+    return;
+  }
   if (!canCancelAppointment(appt)) {
     showToast("Randevuya 1 saatten az kaldığı için iptal edilemez.", "⚠");
     return;
   }
-  await updateApptStatus(apptId, "CANCELLED");
+
+  try {
+    const apptRef = doc(db, "appointments", apptId);
+    const lockId = `${appt.staffId}_${appt.dateIso}_${appt.timeSlot.replace(":", "")}`;
+    const lockRef = doc(db, "slot_locks", lockId);
+    const isSelfBooking = appt.userId === uid && appt.bookingSource !== "MANUAL";
+    const userRef = doc(db, "users", uid);
+    const settingsRef = doc(db, "shop_settings", SHOP_ID);
+
+    await runTransaction(db, async (tx) => {
+      const apptSnap = await tx.get(apptRef);
+      const lockSnap = await tx.get(lockRef);
+      const userSnap = isSelfBooking ? await tx.get(userRef) : null;
+      const settingsSnap = isSelfBooking ? await tx.get(settingsRef) : null;
+
+      if (!apptSnap.exists()) throw new Error("Randevu bulunamadı.");
+      if (apptSnap.data()?.status === "CANCELLED") {
+        throw new Error("Bu randevu zaten iptal edilmiş.");
+      }
+
+      tx.update(apptRef, { status: "CANCELLED", updatedAt: serverTimestamp() });
+
+      if (lockSnap.exists() && lockSnap.data()?.appointmentId === apptId && lockSnap.data()?.status === "CONFIRMED") {
+        tx.update(lockRef, { status: "CANCELLED", updatedAt: serverTimestamp() });
+      }
+
+      if (isSelfBooking && userSnap && userSnap.exists()) {
+        const aData = apptSnap.data() || {};
+        const awarded = Math.max(0, Number(aData.loyaltyPointsAwarded || 0));
+        const rewardUsed = Boolean(aData.loyaltyRewardUsed);
+        const recordedSpent = Math.max(0, Number(aData.loyaltyPointsSpent || 0));
+        const targetPts = Math.max(1, Number(settingsSnap?.exists() ? (settingsSnap.data().loyaltyTargetPoints || 50) : 50));
+        const refundPoints = recordedSpent > 0 ? recordedSpent : (rewardUsed ? targetPts : 0);
+
+        const uData = userSnap.data() || {};
+        const currentPoints = Math.max(0, Number(uData.loyaltyPoints || 0));
+        const nextPoints = Math.max(0, Math.min(1_000_000, currentPoints - awarded + refundPoints));
+        const currentVisits = Math.max(0, Number(uData.visitCount || 0));
+        const nextVisits = Math.max(0, currentVisits - 1);
+
+        tx.update(userRef, {
+          loyaltyPoints: nextPoints,
+          visitCount: nextVisits,
+          updatedAt: serverTimestamp()
+        });
+      }
+    });
+    showToast("Randevu iptal edildi ve puanlar güncellendi.");
+  } catch (e) {
+    showToast(e?.message || "İptal işlemi başarısız.", "⚠");
+  }
 }
 
 async function updateApptStatus(apptId, newStatus) {
@@ -1333,8 +1424,8 @@ async function updateApptStatus(apptId, newStatus) {
       if (!apptSnap.exists()) throw new Error("Randevu bulunamadı.");
 
       tx.update(apptRef, { status: newStatus, updatedAt: serverTimestamp() });
-      if (lockSnap.exists() && lockSnap.data()?.appointmentId === apptId && newStatus === "CANCELLED") {
-        tx.update(lockRef, { status: "CANCELLED", updatedAt: serverTimestamp() });
+      if (lockSnap.exists() && lockSnap.data()?.appointmentId === apptId) {
+        tx.update(lockRef, { status: newStatus, updatedAt: serverTimestamp() });
       }
     });
     showToast(newStatus === "CANCELLED" ? "Randevu iptal edildi." : "Randevu durumu güncellendi.");
@@ -1759,6 +1850,7 @@ function renderAppProfile(role) {
     <div class="raks-card">
       <div style="display:flex; flex-direction:column; gap:8px;">
         <button class="btn btn-secondary" onclick="window.raksApp.goTab('reviews')">★ Müşteri Yorumları & Puanla</button>
+        <button class="btn btn-outline-gold" onclick="window.raksApp.triggerApkDownload()">🤖 Güncel Android APK İndir (v${esc(state.liveManifest?.versionName || state.settings.latestVersionName || WEB_APP_VERSION_NAME)})</button>
         <button class="btn btn-secondary" onclick="window.raksApp.openQrModal('webapp')">📱 Uygulama İndirme & QR Paylaş</button>
         <button class="btn btn-secondary" onclick="window.raksApp.openIosInstallModal()">🍏 iPhone Ana Ekrana Ekle Rehberi</button>
         <button class="btn btn-danger" onclick="window.raksApp.handleSignOut()">Çıkış Yap</button>
@@ -1776,21 +1868,56 @@ function closeDynamicModal() {
   document.getElementById("dynamic-modal").style.display = "none";
 }
 
+function buildManualSlotOptionsHtml(staffId, dateIso) {
+  const occupied = new Map();
+  state.appointments
+    .filter(a => a.staffId === staffId && a.dateIso === dateIso && a.status === "CONFIRMED")
+    .forEach(a => occupied.set(a.timeSlot, a.customerName || "Müşteri"));
+  const blocked = new Map();
+  state.blocks
+    .filter(b => b.staffId === staffId && b.dateIso === dateIso)
+    .forEach(b => blocked.set(b.timeSlot, b.reason || "Mola"));
+
+  let firstFreeSelected = false;
+  return TIME_SLOTS.map(t => {
+    const occName = occupied.get(t);
+    const blkReason = blocked.get(t);
+    if (occName) {
+      return `<option value="${t}">${t} — Dolu (${esc(occName)})</option>`;
+    }
+    if (blkReason) {
+      return `<option value="${t}">${t} — Mola/Kapalı</option>`;
+    }
+    const sel = !firstFreeSelected ? "selected" : "";
+    firstFreeSelected = true;
+    return `<option value="${t}" ${sel}>${t} — Müsait</option>`;
+  }).join("");
+}
+
+function refreshManualBookingSlots() {
+  const staffEl = document.getElementById("man-staff");
+  const dateEl = document.getElementById("man-date");
+  const slotEl = document.getElementById("man-slot");
+  if (!staffEl || !dateEl || !slotEl) return;
+  slotEl.innerHTML = buildManualSlotOptionsHtml(staffEl.value, dateEl.value);
+}
+
 function openManualBookingModal(prefStaffId = "") {
   const activeServices = state.services.filter(x => x.active !== false);
   const activeStaff = state.staff.filter(x => x.active !== false);
   const days = upcomingDays(7);
   const staffSel = prefStaffId || getCurrentStaffRecord()?.id || activeStaff[0]?.id || "";
+  const defaultDate = days[0]?.iso || todayIso();
 
   openDynamicModal(`
     <div class="modal-head"><h3>Manuel / Telefon Müşterisi</h3><button class="close-btn" onclick="window.raksApp.closeDynamicModal()">&times;</button></div>
     <div class="form-group"><label>Müşteri Ad Soyad *</label><input id="man-name" class="form-control" placeholder="Örn: Mehmet Demir" /></div>
     <div class="form-group"><label>Telefon</label><input id="man-phone" class="form-control" placeholder="05xx xxx xx xx" /></div>
     <div class="form-group"><label>Hizmet</label><select id="man-svc" class="form-control">${activeServices.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${s.priceTl} ₺)</option>`).join("")}</select></div>
-    <div class="form-group"><label>Berber</label><select id="man-staff" class="form-control">${activeStaff.map(s => `<option value="${esc(s.id)}" ${s.id === staffSel ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>
+    <div class="form-group"><label>Berber</label><select id="man-staff" class="form-control" onchange="window.raksApp.refreshManualBookingSlots()">${activeStaff.map(s => `<option value="${esc(s.id)}" ${s.id === staffSel ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>
     <div style="display:flex; gap:8px;">
-      <div class="form-group" style="flex:1;"><label>Gün</label><select id="man-date" class="form-control">${days.map(d => `<option value="${d.iso}">${esc(d.short)}</option>`).join("")}</select></div>
-      <div class="form-group" style="flex:1;"><label>Saat</label><select id="man-slot" class="form-control">${TIME_SLOTS.map(t => `<option value="${t}">${t}</option>`).join("")}</select></div>
+      <div class="form-group" style="flex:1;"><label>Gün</label><select id="man-date" class="form-control" onchange="window.raksApp.refreshManualBookingSlots()">${days.map(d => `<option value="${d.iso}">${esc(d.short)}</option>`).join("")}</select></div>
+      <div class="form-group" style="flex:1;"><label>Saat</label><select id="man-slot" class="form-control">${buildManualSlotOptionsHtml(staffSel, defaultDate)}</select></div>
     </div>
     <div class="form-group"><label>Durum</label><select id="man-status" class="form-control"><option value="CONFIRMED">Onaylı (İleri Randevu)</option><option value="COMPLETED">Tamamlandı (Tıraş Oldu)</option></select></div>
     <button class="btn btn-gold" style="width:100%;" onclick="window.raksApp.submitManualBooking()">Kaydet</button>
@@ -1818,9 +1945,14 @@ async function submitManualBooking() {
     const lockId = `${stf.id}_${dateIso}_${timeSlot.replace(":", "")}`;
     const apptRef = doc(db, "appointments", apptId);
     const lockRef = doc(db, "slot_locks", lockId);
+    const blockRef = doc(db, "barber_blocks", `blk_${lockId}`);
 
     await runTransaction(db, async (tx) => {
+      const blockSnap = await tx.get(blockRef);
       const lockSnap = await tx.get(lockRef);
+      if (targetStatus === "CONFIRMED" && blockSnap.exists()) {
+        throw new Error("Bu saat izin/mola olarak kapatılmış.");
+      }
       if (targetStatus === "CONFIRMED" && lockSnap.exists() && lockSnap.data()?.status === "CONFIRMED") {
         throw new Error("Bu saat zaten dolu.");
       }
@@ -2182,7 +2314,7 @@ async function saveAdminLoyalty() {
 async function saveAdminLinks() {
   await saveSettingsPatch({
     downloadPageUrl: document.getElementById("set-dl-page").value.trim().slice(0, 300),
-    apkDownloadUrl: document.getElementById("set-dl-apk").value.trim().slice(0, 300),
+    apkDownloadUrl: resolveDirectApkUrl(document.getElementById("set-dl-apk").value).slice(0, 300),
     iosDownloadUrl: document.getElementById("set-dl-ios").value.trim().slice(0, 300)
   }, "Linkler kaydedildi!");
 }
@@ -2384,6 +2516,7 @@ window.raksApp = {
   addAdminEmail,
   removeAdminEmail,
   openManualBookingModal,
+  refreshManualBookingSlots,
   submitManualBooking,
   openServiceModal,
   saveServiceModal,
@@ -2482,11 +2615,69 @@ window.raksApp = {
     if (navigator.share) navigator.share({ title: "Raks Berber iPhone Uygulaması", url }).catch(() => {});
     else window.raksApp.copyLiveLink(type);
   },
-  notifyApkDownload() { showToast("APK indirme sayfası açılıyor..."); }
+  startDirectApkDownload(event) {
+    const url = getApkUrl();
+    if (event?.currentTarget) {
+      event.currentTarget.href = url;
+      event.currentTarget.setAttribute("download", "raks-berber.apk");
+    }
+    showToast("raks-berber.apk doğrudan indiriliyor...", "⬇️");
+    return true;
+  },
+  triggerApkDownload() {
+    const url = getApkUrl();
+    const a = document.createElement("a");
+    a.href = url;
+    a.setAttribute("download", "raks-berber.apk");
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 1000);
+    showToast("raks-berber.apk doğrudan indiriliyor...", "⬇️");
+  },
+  notifyApkDownload() { showToast("raks-berber.apk doğrudan indiriliyor...", "⬇️"); }
 };
+
+async function checkWebAppManifestUpdate(force = false) {
+  const now = Date.now();
+  if (!force && now - state.lastManifestCheckMs < 30_000) return;
+  state.lastManifestCheckMs = now;
+  try {
+    const res = await fetch(`./version.json?t=${now}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || typeof data !== "object") return;
+    state.liveManifest = data;
+    const remoteCode = Number(data.versionCode || 0);
+    if (remoteCode > WEB_APP_VERSION_CODE) {
+      const markerKey = "raks_reloaded_ver";
+      if (sessionStorage.getItem(markerKey) !== String(remoteCode)) {
+        sessionStorage.setItem(markerKey, String(remoteCode));
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        if ("serviceWorker" in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) await reg.update().catch(() => {});
+        }
+        showToast(`Yeni sürüm (v${data.versionName || remoteCode}) yükleniyor...`, "✨");
+        setTimeout(() => window.location.reload(), 650);
+        return;
+      }
+    }
+    renderAll();
+  } catch (_) {}
+}
 
 // Bootstrap Auth & Public Mirror
 startPublicMirrorListener();
+checkWebAppManifestUpdate(true);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    checkWebAppManifestUpdate(false);
+  }
+});
 getRedirectResult(auth).catch(() => {});
 onAuthStateChanged(auth, (user) => {
   state.user = user || null;

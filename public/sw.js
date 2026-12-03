@@ -1,4 +1,4 @@
-const CACHE_NAME = 'raks-berber-v3';
+const CACHE_NAME = 'raks-berber-v4';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -30,6 +30,8 @@ self.addEventListener('fetch', (event) => {
   const url = event.request.url;
   if (
     event.request.method !== 'GET' ||
+    url.includes('version.json') ||
+    url.includes('.apk') ||
     url.includes('firestore.googleapis.com') ||
     url.includes('identitytoolkit') ||
     url.includes('securetoken') ||

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -73,6 +75,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.model.BarberCatalog
 import com.example.data.remote.AppointmentModel
 import com.example.data.remote.ShopReviewModel
 import com.example.data.remote.ShopSettingsModel
@@ -88,6 +91,7 @@ import com.example.ui.components.StaffAvatar
 import com.example.ui.theme.RaksDesign
 import com.example.ui.theme.RaksDesignStyle
 import com.example.util.DateTimeUtils
+import com.example.util.WebAppUpdateInfo
 
 @Composable
 fun HomeScreen(
@@ -111,7 +115,8 @@ fun HomeScreen(
     onOpenShopInfo: () -> Unit,
     onCallShop: () -> Unit,
     onWhatsAppShop: () -> Unit,
-    onOpenManualBooking: (() -> Unit)? = null
+    onOpenManualBooking: (() -> Unit)? = null,
+    webAppUpdateInfo: WebAppUpdateInfo? = null
 ) {
     val palette = RaksDesign.palette
     val style = RaksDesign.style
@@ -120,19 +125,33 @@ fun HomeScreen(
     val announcement = shopSettings?.announcement.orEmpty()
     val todayIso = remember { DateTimeUtils.todayIso() }
     val nowMillis = remember { System.currentTimeMillis() }
-    var showUpdatePopupDialog by remember(shopSettings?.latestVersionCode) { mutableStateOf(true) }
+
+    val webCode = webAppUpdateInfo?.versionCode ?: 0L
+    val fsCode = shopSettings?.latestVersionCode ?: 0L
+    val effectiveLatestCode = maxOf(webCode, fsCode)
+    var showUpdatePopupDialog by remember(effectiveLatestCode) { mutableStateOf(true) }
 
     val favoriteStaff = remember(activeStaff, userProfile?.favoriteStaffId) {
         val favId = userProfile?.favoriteStaffId
         if (favId.isNullOrBlank()) null else activeStaff.firstOrNull { it.id == favId }
     }
 
-    val updateAvailable = (shopSettings?.latestVersionCode ?: 1L) > BuildConfig.VERSION_CODE.toLong() &&
-        (shopSettings?.apkDownloadUrl?.isNotBlank() == true || shopSettings?.downloadPageUrl?.isNotBlank() == true)
+    val effectiveApkUrl = remember(webAppUpdateInfo, shopSettings) {
+        val candidate = if (webCode >= fsCode && !webAppUpdateInfo?.apkUrl.isNullOrBlank()) {
+            webAppUpdateInfo?.apkUrl
+        } else {
+            shopSettings?.apkDownloadUrl
+        }
+        BarberCatalog.resolveDirectApkUrl(candidate)
+    }
+
+    val updateAvailable = effectiveLatestCode > BuildConfig.VERSION_CODE.toLong() && effectiveApkUrl.isNotBlank()
 
     if (updateAvailable && showUpdatePopupDialog) {
-        val latestVerName = shopSettings?.latestVersionName?.ifBlank { "Yeni" } ?: "Yeni"
-        val note = shopSettings?.updateNotes?.ifBlank { null }
+        val latestVerName = (if (webCode >= fsCode) webAppUpdateInfo?.versionName else shopSettings?.latestVersionName)
+            ?.ifBlank { null } ?: "Yeni"
+        val note = (if (webCode >= fsCode) webAppUpdateInfo?.releaseNotes else shopSettings?.updateNotes)
+            ?.ifBlank { null }
             ?: "Uygulamanın en yeni özelliklerini ve performans iyileştirmelerini kullanmak için güncelleyebilirsiniz."
 
         AlertDialog(
@@ -161,7 +180,7 @@ fun HomeScreen(
                         color = palette.textSecondary
                     )
                     Text(
-                        text = "Mevcut randevularınız ve verileriniz kaybolmadan doğrudan güncellenir.",
+                        text = "Web App üzerinden yeni sürüm algılandı. Mevcut randevularınız ve verileriniz kaybolmadan doğrudan APK indirilir.",
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.accentBright
                     )
@@ -171,11 +190,14 @@ fun HomeScreen(
                 TextButton(
                     onClick = {
                         showUpdatePopupDialog = false
-                        onGoToDownload()
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(effectiveApkUrl))
+                        runCatching { context.startActivity(intent) }.onFailure {
+                            onGoToDownload()
+                        }
                     }
                 ) {
                     Text(
-                        text = "Şimdi Güncelle",
+                        text = "APK'yı İndir ve Güncelle",
                         color = palette.accentBright,
                         fontWeight = FontWeight.Bold
                     )

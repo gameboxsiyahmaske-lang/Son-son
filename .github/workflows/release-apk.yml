@@ -1,0 +1,59 @@
+name: Build & Publish Direct APK Release
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "release-apk"
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Restore debug keystore
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
+
+      - name: Build Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare raks-berber.apk asset
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk raks-berber.apk
+          ls -lh raks-berber.apk
+
+      - name: Publish Direct APK to Latest GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Raks Berber Son Sürüm APK
+          body: |
+            Raks Berber Android uygulaması doğrudan kurulum dosyası (`raks-berber.apk`).
+            Web App (`https://son-son.raksberber.workers.dev`) ve uygulama içi güncelleme kontrolü doğrudan bu dosyayı indirir.
+          files: raks-berber.apk
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

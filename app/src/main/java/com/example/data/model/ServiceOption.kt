@@ -91,6 +91,23 @@ object BarberCatalog {
     const val SHOP_WHATSAPP_DIGITS = "905457323700"
     const val GOOGLE_REVIEW_URL = "https://share.google/rGoFyVa5z8Xfqah2l"
     const val WEB_APP_URL = "https://son-son.raksberber.workers.dev"
-    const val APK_DOWNLOAD_URL = "https://github.com/gameboxsiyahmaske-lang/Son-kontrol-/releases/latest"
+    const val VERSION_MANIFEST_URL = "https://son-son.raksberber.workers.dev/version.json"
+    const val APK_DOWNLOAD_URL = "https://github.com/gameboxsiyahmaske-lang/Son-kontrol-/releases/latest/download/raks-berber.apk"
     const val IOS_PWA_URL = "https://son-son.raksberber.workers.dev?ios=1"
+
+    fun resolveDirectApkUrl(raw: String?): String {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return APK_DOWNLOAD_URL
+        val withScheme = if (trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true)) {
+            trimmed
+        } else {
+            "https://$trimmed"
+        }
+        val clean = withScheme.trimEnd('/')
+        return if (clean.endsWith("/releases/latest") || clean.endsWith("/releases")) {
+            "https://github.com/gameboxsiyahmaske-lang/Son-kontrol-/releases/latest/download/raks-berber.apk"
+        } else {
+            withScheme
+        }
+    }
 }

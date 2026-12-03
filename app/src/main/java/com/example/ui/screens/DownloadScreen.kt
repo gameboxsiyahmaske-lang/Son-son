@@ -57,13 +57,17 @@ import com.example.ui.components.RaksTopHeader
 import com.example.ui.theme.RaksDesign
 import com.example.util.ApkShareHelper
 import com.example.util.QrCodeGenerator
+import com.example.util.WebAppUpdateInfo
 
 @Composable
 fun DownloadScreen(
     shopSettings: ShopSettingsModel?,
     onShowMessage: (String) -> Unit,
     onBack: () -> Unit,
-    onOpenShopInfo: () -> Unit
+    onOpenShopInfo: () -> Unit,
+    webAppUpdateInfo: WebAppUpdateInfo? = null,
+    isCheckingUpdate: Boolean = false,
+    onCheckWebAppUpdate: () -> Unit = {}
 ) {
     val palette = RaksDesign.palette
     val context = LocalContext.current
@@ -81,7 +85,12 @@ fun DownloadScreen(
 
     val defaultWebUrl = BarberCatalog.WEB_APP_URL
     val pageUrl = normalizeWebUrl(shopSettings?.downloadPageUrl.orEmpty()).ifBlank { defaultWebUrl }
-    val apkUrl = normalizeWebUrl(shopSettings?.apkDownloadUrl.orEmpty()).ifBlank { BarberCatalog.APK_DOWNLOAD_URL }
+    val webCode = webAppUpdateInfo?.versionCode ?: 0L
+    val fsCode = shopSettings?.latestVersionCode ?: 0L
+    val apkUrl = BarberCatalog.resolveDirectApkUrl(
+        if (webCode >= fsCode && !webAppUpdateInfo?.apkUrl.isNullOrBlank()) webAppUpdateInfo?.apkUrl
+        else shopSettings?.apkDownloadUrl
+    )
     val iosUrl = normalizeWebUrl(shopSettings?.iosDownloadUrl.orEmpty()).ifBlank { BarberCatalog.IOS_PWA_URL }
 
     var selectedQrMode by remember { mutableStateOf(0) } // 0: Web App & iOS, 1: Android APK
@@ -142,8 +151,13 @@ fun DownloadScreen(
                 )
             }
 
-            val hasNewerApk = (shopSettings?.latestVersionCode ?: 1L) > BuildConfig.VERSION_CODE.toLong() &&
-                (apkUrl.isNotBlank() || pageUrl.isNotBlank())
+            val effectiveLatestCode = maxOf(webCode, fsCode)
+            val effectiveVerName = (if (webCode >= fsCode) webAppUpdateInfo?.versionName else shopSettings?.latestVersionName)
+                ?.ifBlank { null } ?: BuildConfig.VERSION_NAME
+            val effectiveNotes = (if (webCode >= fsCode) webAppUpdateInfo?.releaseNotes else shopSettings?.updateNotes)
+                .orEmpty()
+            val hasNewerApk = effectiveLatestCode > BuildConfig.VERSION_CODE.toLong() && apkUrl.isNotBlank()
+
             if (hasNewerApk) {
                 RaksCard(
                     borderColor = palette.accentBright,
@@ -159,30 +173,37 @@ fun DownloadScreen(
                             tint = palette.accentBright
                         )
                         Text(
-                            text = "Yeni Güncelleme Hazır: v${shopSettings?.latestVersionName.orEmpty()}",
+                            text = "Yeni Güncelleme Hazır: v$effectiveVerName",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = palette.textPrimary
                         )
                     }
-                    if (!shopSettings?.updateNotes.isNullOrBlank()) {
+                    if (effectiveNotes.isNotBlank()) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = shopSettings?.updateNotes.orEmpty(),
+                            text = effectiveNotes,
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.textSecondary
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     RaksPrimaryButton(
-                        text = "Güncel APK'yı İndir ve Yükle",
+                        text = "Güncel APK'yı Doğrudan İndir ve Yükle",
                         onClick = {
-                            val target = apkUrl.ifBlank { pageUrl }
-                            openExternalUrl(target, "Güncelleme bağlantısı açılamadı.")
+                            openExternalUrl(apkUrl, "Güncelleme bağlantısı açılamadı.")
                         },
                         testTag = "btn_update_now"
                     )
                 }
             }
+
+            RaksSecondaryButton(
+                text = if (isCheckingUpdate) "Web App Sürümü Kontrol Ediliyor..." else "Web App'ten Güncelleme Kontrol Et",
+                onClick = onCheckWebAppUpdate,
+                borderColor = palette.accentBright,
+                textColor = palette.accentBright,
+                testTag = "btn_check_webapp_update"
+            )
 
             // QR Mode Selector Tabs
             Row(
