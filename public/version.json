@@ -1,8 +1,8 @@
 {
-  "versionCode": 8,
-  "versionName": "1.7",
+  "versionCode": 9,
+  "versionName": "1.8",
   "apkUrl": "https://son-son.raksberber.workers.dev/raks-berber.apk",
   "webAppUrl": "https://son-son.raksberber.workers.dev",
-  "releaseNotes": "v1.7 Güncellemesi: Resmi Üretim Release Keystore (CN=Raks Berber) sertifikası ile imzalanmış güvenli dağıtım sürümü.",
-  "updatedAt": "2026-12-03"
+  "releaseNotes": "v1.8 Güncellemesi: Özel Release sertifikası (CN=Raks Berber) Firebase OAuth SHA-1 kaydı tamamlandı; Google ile oturum açma ve güvenlik doğrulaması birlikte çalışır.",
+  "updatedAt": "2026-12-04"
 }
