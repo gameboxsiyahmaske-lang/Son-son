@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -40,21 +38,15 @@ import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Icon
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,9 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.example.BuildConfig
 import com.example.R
-import com.example.data.model.BarberCatalog
 import com.example.data.remote.AppointmentModel
 import com.example.data.remote.ShopReviewModel
 import com.example.data.remote.ShopSettingsModel
@@ -91,7 +81,6 @@ import com.example.ui.components.StaffAvatar
 import com.example.ui.theme.RaksDesign
 import com.example.ui.theme.RaksDesignStyle
 import com.example.util.DateTimeUtils
-import com.example.util.WebAppUpdateInfo
 
 @Composable
 fun HomeScreen(
@@ -115,8 +104,7 @@ fun HomeScreen(
     onOpenShopInfo: () -> Unit,
     onCallShop: () -> Unit,
     onWhatsAppShop: () -> Unit,
-    onOpenManualBooking: (() -> Unit)? = null,
-    webAppUpdateInfo: WebAppUpdateInfo? = null
+    onOpenManualBooking: (() -> Unit)? = null
 ) {
     val palette = RaksDesign.palette
     val style = RaksDesign.style
@@ -126,92 +114,9 @@ fun HomeScreen(
     val todayIso = remember { DateTimeUtils.todayIso() }
     val nowMillis = remember { System.currentTimeMillis() }
 
-    val webCode = webAppUpdateInfo?.versionCode ?: 0L
-    val fsCode = shopSettings?.latestVersionCode ?: 0L
-    val effectiveLatestCode = maxOf(webCode, fsCode)
-    var showUpdatePopupDialog by remember(effectiveLatestCode) { mutableStateOf(true) }
-
     val favoriteStaff = remember(activeStaff, userProfile?.favoriteStaffId) {
         val favId = userProfile?.favoriteStaffId
         if (favId.isNullOrBlank()) null else activeStaff.firstOrNull { it.id == favId }
-    }
-
-    val effectiveApkUrl = remember(webAppUpdateInfo, shopSettings) {
-        val candidate = if (webCode >= fsCode && !webAppUpdateInfo?.apkUrl.isNullOrBlank()) {
-            webAppUpdateInfo?.apkUrl
-        } else {
-            shopSettings?.apkDownloadUrl
-        }
-        BarberCatalog.resolveDirectApkUrl(candidate)
-    }
-
-    val updateAvailable = effectiveLatestCode > BuildConfig.VERSION_CODE.toLong() && effectiveApkUrl.isNotBlank()
-
-    if (updateAvailable && showUpdatePopupDialog) {
-        val latestVerName = (if (webCode >= fsCode) webAppUpdateInfo?.versionName else shopSettings?.latestVersionName)
-            ?.ifBlank { null } ?: "Yeni"
-        val note = (if (webCode >= fsCode) webAppUpdateInfo?.releaseNotes else shopSettings?.updateNotes)
-            ?.ifBlank { null }
-            ?: "Uygulamanın en yeni özelliklerini ve performans iyileştirmelerini kullanmak için güncelleyebilirsiniz."
-
-        AlertDialog(
-            onDismissRequest = { showUpdatePopupDialog = false },
-            containerColor = palette.card,
-            icon = {
-                Icon(
-                    imageVector = Icons.Outlined.SystemUpdate,
-                    contentDescription = null,
-                    tint = palette.accentBright,
-                    modifier = Modifier.size(32.dp)
-                )
-            },
-            title = {
-                Text(
-                    text = "Yeni Güncelleme Mevcut (v$latestVerName)",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = palette.textPrimary
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = note,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textSecondary
-                    )
-                    Text(
-                        text = "Web App üzerinden yeni sürüm algılandı. Mevcut randevularınız ve verileriniz kaybolmadan doğrudan APK indirilir.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.accentBright
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showUpdatePopupDialog = false
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(effectiveApkUrl))
-                        runCatching { context.startActivity(intent) }.onFailure {
-                            onGoToDownload()
-                        }
-                    }
-                ) {
-                    Text(
-                        text = "APK'yı İndir ve Güncelle",
-                        color = palette.accentBright,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showUpdatePopupDialog = false }) {
-                    Text(
-                        text = "Daha Sonra",
-                        color = palette.textSecondary
-                    )
-                }
-            }
-        )
     }
 
     Column(
@@ -448,48 +353,6 @@ fun HomeScreen(
             testTag = "home_book_now_button"
         )
 
-        if (updateAvailable) {
-            RaksCard(
-                borderColor = palette.accentBright,
-                contentPadding = PaddingValues(12.dp),
-                modifier = Modifier.clickable { onGoToDownload() }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.SystemUpdate,
-                        contentDescription = "Güncelleme Mevcut",
-                        tint = palette.accentBright,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Yeni Uygulama Güncellemesi (v${shopSettings?.latestVersionName.orEmpty()})",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = palette.textPrimary
-                        )
-                        val noteText = shopSettings?.updateNotes?.takeIf { it.isNotBlank() }
-                            ?: "Yeni özellikleri kullanmak için dokunup güncel APK'yı indirin."
-                        Text(
-                            text = noteText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.accentBright,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        tint = palette.accentBright
-                    )
-                }
-            }
-        }
-
         // ROLE-SPECIFIC DASHBOARD CARDS
         when (userRole) {
             UserRole.ADMIN -> {
@@ -581,7 +444,7 @@ fun HomeScreen(
                         )
                         QuickRoleChip(
                             icon = Icons.Outlined.QrCode2,
-                            label = "QR & İndir",
+                            label = "QR & Paylaş",
                             onClick = onGoToDownload,
                             modifier = Modifier.weight(1f)
                         )

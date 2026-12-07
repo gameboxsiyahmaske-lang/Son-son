@@ -2,10 +2,13 @@ package com.example.ui.auth
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,6 +76,7 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.R
+import com.example.data.model.BarberCatalog
 import com.example.ui.components.BarberIcons
 import com.example.ui.components.RaksCard
 import com.example.ui.components.RaksCrownWordmark
@@ -170,6 +174,51 @@ fun onGoogleSignInClicked(
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
             onAuthError(e.localizedMessage ?: "Google ile giriş başarısız oldu.")
+        }
+    }
+}
+
+fun reauthenticateWithGoogle(
+    context: Context,
+    credentialManager: CredentialManager,
+    onReauthSuccess: () -> Unit,
+    onReauthError: (String) -> Unit,
+    scope: CoroutineScope,
+    onReauthCancelled: () -> Unit = {}
+) {
+    val user = Firebase.auth.currentUser
+    if (user == null) {
+        onReauthError("Aktif oturum bulunamadı.")
+        return
+    }
+    val clientId = try {
+        context.getString(R.string.default_web_client_id)
+    } catch (_: Exception) {
+        onReauthError("Google Giriş yapılandırması eksik.")
+        return
+    }
+    val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
+    val request = GetCredentialRequest.Builder()
+        .addCredentialOption(signInOption)
+        .build()
+    scope.launch {
+        try {
+            val activityContext = context as? Activity
+                ?: throw IllegalStateException("Doğrulama için geçerli bir Activity bulunamadı.")
+            val cred = credentialManager.getCredential(activityContext, request).credential
+            if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
+                user.reauthenticate(GoogleAuthProvider.getCredential(token, null)).await()
+                onReauthSuccess()
+            } else {
+                onReauthError("Beklenmeyen kimlik bilgisi türü.")
+            }
+        } catch (e: GetCredentialCancellationException) {
+            Log.w("Auth", "Google re-auth cancelled: ${e.message}", e)
+            onReauthCancelled()
+        } catch (e: Exception) {
+            Log.e("Auth", "Google re-auth failed", e)
+            onReauthError(e.localizedMessage ?: "Yeniden doğrulama başarısız oldu.")
         }
     }
 }
@@ -561,7 +610,7 @@ fun AuthScreen(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(top = 2.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ContentCut,
@@ -575,6 +624,23 @@ fun AuthScreen(
                         color = palette.textSecondary
                     )
                 }
+
+                Text(
+                    text = "Gizlilik Politikası ve Veri Güvenliği",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.accentBright,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(BarberCatalog.PRIVACY_POLICY_URL))
+                                )
+                            }
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .testTag("auth_privacy_policy_link")
+                )
             }
         }
     }

@@ -22,12 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Android
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.PhoneIphone
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,17 +52,13 @@ import com.example.ui.components.RaksTopHeader
 import com.example.ui.theme.RaksDesign
 import com.example.util.AppShareHelper
 import com.example.util.QrCodeGenerator
-import com.example.util.WebAppUpdateInfo
 
 @Composable
 fun DownloadScreen(
     shopSettings: ShopSettingsModel?,
     onShowMessage: (String) -> Unit,
     onBack: () -> Unit,
-    onOpenShopInfo: () -> Unit,
-    webAppUpdateInfo: WebAppUpdateInfo? = null,
-    isCheckingUpdate: Boolean = false,
-    onCheckWebAppUpdate: () -> Unit = {}
+    onOpenShopInfo: () -> Unit
 ) {
     val palette = RaksDesign.palette
     val context = LocalContext.current
@@ -85,18 +76,13 @@ fun DownloadScreen(
 
     val defaultWebUrl = BarberCatalog.WEB_APP_URL
     val pageUrl = normalizeWebUrl(shopSettings?.downloadPageUrl.orEmpty()).ifBlank { defaultWebUrl }
-    val webCode = webAppUpdateInfo?.versionCode ?: 0L
-    val fsCode = shopSettings?.latestVersionCode ?: 0L
-    val apkUrl = BarberCatalog.resolveDirectApkUrl(
-        if (webCode >= fsCode && !webAppUpdateInfo?.apkUrl.isNullOrBlank()) webAppUpdateInfo?.apkUrl
-        else shopSettings?.apkDownloadUrl
-    )
     val iosUrl = normalizeWebUrl(shopSettings?.iosDownloadUrl.orEmpty()).ifBlank { BarberCatalog.IOS_PWA_URL }
+    val playStoreUrl = BarberCatalog.playStoreUrl(BuildConfig.APPLICATION_ID)
 
-    var selectedQrMode by remember { mutableStateOf(0) } // 0: Web App, 1: iPhone / iOS, 2: Android APK
+    var selectedQrMode by remember { mutableStateOf(0) } // 0: Web App, 1: iPhone / iOS, 2: Google Play
     val qrContentUrl = when (selectedQrMode) {
         1 -> iosUrl
-        2 -> apkUrl
+        2 -> playStoreUrl
         else -> pageUrl
     }
 
@@ -122,7 +108,7 @@ fun DownloadScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         RaksTopHeader(
-            title = "Uygulama İndir & QR",
+            title = "Uygulama Paylaş & QR",
             showBack = true,
             onBackClick = onBack,
             onInfoClick = onOpenShopInfo
@@ -155,61 +141,7 @@ fun DownloadScreen(
                 )
             }
 
-            val effectiveLatestCode = maxOf(webCode, fsCode)
-            val effectiveVerName = (if (webCode >= fsCode) webAppUpdateInfo?.versionName else shopSettings?.latestVersionName)
-                ?.ifBlank { null } ?: BuildConfig.VERSION_NAME
-            val effectiveNotes = (if (webCode >= fsCode) webAppUpdateInfo?.releaseNotes else shopSettings?.updateNotes)
-                .orEmpty()
-            val hasNewerApk = effectiveLatestCode > BuildConfig.VERSION_CODE.toLong() && apkUrl.isNotBlank()
-
-            if (hasNewerApk) {
-                RaksCard(
-                    borderColor = palette.accentBright,
-                    contentPadding = PaddingValues(14.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.SystemUpdate,
-                            contentDescription = "Güncelleme Mevcut",
-                            tint = palette.accentBright
-                        )
-                        Text(
-                            text = "Yeni Güncelleme Hazır: v$effectiveVerName",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = palette.textPrimary
-                        )
-                    }
-                    if (effectiveNotes.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = effectiveNotes,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textSecondary
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    RaksPrimaryButton(
-                        text = "Güncel APK'yı Doğrudan İndir ve Yükle",
-                        onClick = {
-                            openExternalUrl(apkUrl, "Güncelleme bağlantısı açılamadı.")
-                        },
-                        testTag = "btn_update_now"
-                    )
-                }
-            }
-
-            RaksSecondaryButton(
-                text = if (isCheckingUpdate) "Web App Sürümü Kontrol Ediliyor..." else "Web App'ten Güncelleme Kontrol Et",
-                onClick = onCheckWebAppUpdate,
-                borderColor = palette.accentBright,
-                textColor = palette.accentBright,
-                testTag = "btn_check_webapp_update"
-            )
-
-            // QR Mode Selector Tabs (Web App, iPhone iOS, Android APK)
+            // QR Mode Selector Tabs (Web App, iPhone iOS, Google Play)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -257,10 +189,10 @@ fun DownloadScreen(
                     border = BorderStroke(1.dp, if (selectedQrMode == 2) palette.accentBright else palette.border),
                     modifier = Modifier
                         .weight(1f)
-                        .testTag("qr_tab_apk")
+                        .testTag("qr_tab_play")
                 ) {
                     Text(
-                        text = "🤖 Android APK",
+                        text = "▶ Google Play",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = if (selectedQrMode == 2) Color(0xFF120F0A) else palette.textPrimary,
                         textAlign = TextAlign.Center,
@@ -271,8 +203,8 @@ fun DownloadScreen(
 
             Text(
                 text = when (selectedQrMode) {
-                    1 -> "iPhone kamerası bu koda tutulduğunda Safari'de doğrudan 'Ana Ekrana Ekle' kurulum penceresi açılır; iOS'ta APK ile birebir uygulama gibi çalışır."
-                    2 -> "Kamerayı bu koda tutan Android kullanıcıları en güncel Raks Berber APK dosyasını doğrudan telefonuna indirir.\n(Kurulumda Play Protect uyarısı çıkarsa: 'Daha fazla ayrıntı' ➔ 'Yine de yükle' seçeneğine dokunulur)."
+                    1 -> "iPhone kamerası bu koda tutulduğunda Safari'de doğrudan 'Ana Ekrana Ekle' kurulum penceresi açılır; iOS'ta uygulama gibi çalışır."
+                    2 -> "Android kullanıcıları kamerayı bu koda tutarak Raks Berber uygulamasının resmi Google Play sayfasına ulaşabilir."
                     else -> "Müşteriler kamerayı bu koda tuttuğunda Raks Berber Web App anında açılır."
                 },
                 style = MaterialTheme.typography.bodyMedium,
@@ -319,7 +251,7 @@ fun DownloadScreen(
                     Text(
                         text = when (selectedQrMode) {
                             1 -> "RAKS BERBER · İPHONE / İOS QR"
-                            2 -> "RAKS BERBER · ANDROID APK QR"
+                            2 -> "RAKS BERBER · GOOGLE PLAY QR"
                             else -> "RAKS BERBER · WEB APP QR"
                         },
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -345,13 +277,22 @@ fun DownloadScreen(
                 )
             }
 
-            // Quick Actions
+            RaksPrimaryButton(
+                text = "Seçili Bağlantıyı Paylaş (WhatsApp / SMS)",
+                onClick = {
+                    AppShareHelper.shareDownloadLink(context, qrContentUrl).onFailure { error ->
+                        onShowMessage(error.localizedMessage ?: "Bağlantı paylaşılamadı.")
+                    }
+                },
+                testTag = "btn_share_download_link"
+            )
+
             RaksSecondaryButton(
                 text = "WhatsApp ile Müşteriye Paylaş",
                 onClick = {
                     val shareText = when (selectedQrMode) {
                         1 -> "💈 Raks Berber iPhone (iOS) Uygulama Kurulumu:\n$qrContentUrl\n(Safari ile açıp 'Ana Ekrana Ekle' diyerek tam ekran uygulama olarak kurabilirsiniz)"
-                        2 -> "💈 Raks Berber Güncel Android APK İndirme Bağlantısı:\n$qrContentUrl"
+                        2 -> "💈 Raks Berber Resmi Google Play Bağlantısı:\n$qrContentUrl"
                         else -> "💈 Raks Berber Online Randevu & Web Uygulaması:\n$qrContentUrl"
                     }
                     val sendIntent = Intent(Intent.ACTION_VIEW).apply {
@@ -374,35 +315,16 @@ fun DownloadScreen(
                 testTag = "btn_open_web_app"
             )
 
-            // 1. Share Download Link (WhatsApp, SMS, etc.)
-            RaksPrimaryButton(
-                text = "İndirme Bağlantısını Paylaş (WhatsApp / SMS)",
-                onClick = {
-                    val target = apkUrl.ifBlank { pageUrl }
-                    AppShareHelper.shareDownloadLink(context, target).onFailure { error ->
-                        onShowMessage(error.localizedMessage ?: "Bağlantı paylaşılamadı.")
-                    }
-                },
-                testTag = "btn_share_download_link"
-            )
-
-            // 2. Android APK Web Link Button
             RaksSecondaryButton(
-                text = "Android APK Doğrudan İndir",
+                text = "Google Play Sayfasını Aç",
                 onClick = {
-                    val target = apkUrl.ifBlank { pageUrl }
-                    if (target.isNotBlank()) {
-                        openExternalUrl(target, "APK indirme bağlantısı tarayıcıda açılamadı.")
-                    } else {
-                        onShowMessage("Web APK linki henüz hazır değil. Üstteki butonla APK dosyasını doğrudan gönderebilirsiniz.")
-                    }
+                    openExternalUrl(playStoreUrl, "Google Play sayfası açılamadı.")
                 },
                 borderColor = palette.accent,
                 textColor = palette.accent,
-                testTag = "btn_download_apk"
+                testTag = "btn_open_play_store"
             )
 
-            // 3. iOS / iPhone Link Button
             RaksSecondaryButton(
                 text = "iOS / iPhone (Web App & Ana Ekrana Ekle)",
                 onClick = {
@@ -414,7 +336,6 @@ fun DownloadScreen(
                 testTag = "btn_download_ios"
             )
 
-            // 4. Copy Shareable Link Button
             RaksSecondaryButton(
                 text = if (copiedMessage) "Link Kopyalandı (Paylaşmaya Hazır)" else "Seçili Bağlantıyı Kopyala",
                 onClick = {
@@ -442,12 +363,12 @@ fun DownloadScreen(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "Otomatik Senkronizasyon & Güncelleme",
+                            text = "Anlık Bulut Senkronizasyonu",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.textPrimary
                         )
                         Text(
-                            text = "Mobil uygulama her açıldığında Web App üzerindeki sürüm bilgisini otomatik kontrol eder; yeni APK yayınlandığında güncelleme bildirimi otomatik görünür ve tüm randevular anlık eşzamanlanır.",
+                            text = "Tüm randevularınız, sadakat puanlarınız ve salon ayarları Web App, iOS ve Android arasında gerçek zamanlı olarak eşzamanlanır; uygulama güncellemeleri Google Play üzerinden sunulur.",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.textSecondary
                         )

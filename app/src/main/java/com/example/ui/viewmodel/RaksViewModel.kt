@@ -11,6 +11,7 @@ import com.example.data.model.ServiceItem
 import com.example.data.remote.AppointmentModel
 import com.example.data.remote.BarberBlockModel
 import com.example.data.remote.RaksFirestoreRepository
+import com.example.data.remote.RecentLoginRequiredException
 import com.example.data.remote.ServiceModel
 import com.example.data.remote.ShopReviewModel
 import com.example.data.remote.ShopSettingsModel
@@ -100,6 +101,9 @@ class RaksViewModel(
 
     private val _isCheckingUpdate = MutableStateFlow(false)
     val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate.asStateFlow()
+
+    private val _isDeletingAccount = MutableStateFlow(false)
+    val isDeletingAccount: StateFlow<Boolean> = _isDeletingAccount.asStateFlow()
 
     private val scheduledReviewNotificationIds = mutableSetOf<String>()
     private var profilePrefilled = false
@@ -339,7 +343,6 @@ class RaksViewModel(
             repository.ensureDefaultStaffSeeded()
             repository.ensureDefaultServicesSeeded()
         }
-        checkWebAppForUpdates(silent = true)
         viewModelScope.launch {
             activeServices.collect { services ->
                 if (services.isNotEmpty()) {
@@ -1179,6 +1182,33 @@ class RaksViewModel(
 
     fun canCancelAppointment(appointment: AppointmentModel): Boolean {
         return isAdmin || appointment.userId == currentUserId
+    }
+
+    fun deleteCurrentAccount(
+        forceAfterReauth: Boolean = false,
+        onDeleted: () -> Unit,
+        onRequiresRecentLogin: () -> Unit
+    ) {
+        if (_isDeletingAccount.value) return
+        _isDeletingAccount.value = true
+        viewModelScope.launch {
+            val result = repository.deleteCurrentUserAccount(forceAfterReauth = forceAfterReauth)
+            _isDeletingAccount.value = false
+            result.fold(
+                onSuccess = {
+                    prefs.edit().remove("admin_staff_opt_out_$currentUserId").apply()
+                    onDeleted()
+                },
+                onFailure = { error ->
+                    if (error is RecentLoginRequiredException) {
+                        onRequiresRecentLogin()
+                    } else {
+                        _snackbarMessage.value = error.localizedMessage
+                            ?: "Hesap silinemedi. Lütfen tekrar deneyin."
+                    }
+                }
+            )
+        }
     }
 
     private companion object {

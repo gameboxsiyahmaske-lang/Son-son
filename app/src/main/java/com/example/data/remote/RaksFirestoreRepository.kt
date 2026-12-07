@@ -8,7 +8,9 @@ import android.util.Base64
 import com.example.data.local.ReminderConfigDao
 import com.example.data.local.ReminderConfigEntity
 import com.example.data.model.BarberCatalog
+import com.example.reminder.ReminderScheduler
 import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -26,6 +28,9 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.UUID
+
+class RecentLoginRequiredException :
+    Exception("Hesap silme işlemi için son giriş doğrulaması gerekiyor.")
 
 class RaksFirestoreRepository(
     private val db: FirebaseFirestore,
@@ -2063,5 +2068,102 @@ class RaksFirestoreRepository(
         )
 
         db.collection("public_shop").document(StaffModel.SHOP_ID).set(mirrorPayload).await()
+    }
+
+    suspend fun deleteCurrentUserAccount(forceAfterReauth: Boolean = false): Result<Unit> {
+        var path = "users"
+        return try {
+            val user = auth.currentUser
+                ?: return Result.failure(IllegalStateException("Aktif oturum bulunamadı."))
+            val uid = user.uid
+            path = "users/$uid"
+
+            val lastSignIn = user.metadata?.lastSignInTimestamp ?: 0L
+            if (!forceAfterReauth &&
+                lastSignIn > 0L &&
+                (System.currentTimeMillis() - lastSignIn) > 4 * 60_000L
+            ) {
+                return Result.failure(RecentLoginRequiredException())
+            }
+
+            // 1. Cancel active self-booked appointments owned by the user and clear local alarms
+            val apptsSnap = db.collection("appointments")
+                .whereEqualTo("shopId", StaffModel.SHOP_ID)
+                .whereEqualTo("userId", uid)
+                .get()
+                .await()
+            val userAppointments = apptsSnap.toObjects(AppointmentModel::class.java)
+            for (appt in userAppointments) {
+                if (appt.id.isNotBlank()) {
+                    ReminderScheduler.cancelReminder(appContext, appt.id)
+                    ReminderScheduler.cancelPostAppointmentReviewNotification(appContext, appt.id)
+                    runCatching { reminderDao.deleteByAppointmentId(appt.id) }
+                }
+                if (appt.status == AppointmentModel.STATUS_CONFIRMED &&
+                    appt.bookingSource != AppointmentModel.SOURCE_MANUAL &&
+                    appt.id.isNotBlank()
+                ) {
+                    val apptRef = db.collection("appointments").document(appt.id)
+                    val lockId = "${appt.staffId}_${appt.dateIso}_${appt.timeSlot.replace(":", "")}"
+                    val lockRef = db.collection("slot_locks").document(lockId)
+                    runCatching {
+                        db.runTransaction { tx ->
+                            val apptSnap = tx.get(apptRef)
+                            val lockSnap = tx.get(lockRef)
+                            if (apptSnap.exists() &&
+                                apptSnap.getString("userId") == uid &&
+                                apptSnap.getString("status") == AppointmentModel.STATUS_CONFIRMED
+                            ) {
+                                tx.update(
+                                    apptRef,
+                                    mapOf(
+                                        "status" to AppointmentModel.STATUS_CANCELLED,
+                                        "updatedAt" to FieldValue.serverTimestamp()
+                                    )
+                                )
+                            }
+                            if (lockSnap.exists() &&
+                                lockSnap.getString("userId") == uid &&
+                                lockSnap.getString("appointmentId") == appt.id &&
+                                lockSnap.getString("status") == AppointmentModel.STATUS_CONFIRMED
+                            ) {
+                                tx.update(
+                                    lockRef,
+                                    mapOf(
+                                        "status" to AppointmentModel.STATUS_CANCELLED,
+                                        "updatedAt" to FieldValue.serverTimestamp()
+                                    )
+                                )
+                            }
+                        }.await()
+                    }
+                }
+            }
+
+            // 2. Delete user-authored reviews
+            val reviewsSnap = db.collection("reviews")
+                .whereEqualTo("shopId", StaffModel.SHOP_ID)
+                .whereEqualTo("userId", uid)
+                .get()
+                .await()
+            for (doc in reviewsSnap.documents) {
+                runCatching { doc.reference.delete().await() }
+            }
+
+            // 3. Delete private user profile document
+            db.collection("users").document(uid).delete().await()
+
+            // 4. Permanently delete Firebase Auth account
+            user.delete().await()
+
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: FirebaseAuthRecentLoginRequiredException) {
+            Result.failure(RecentLoginRequiredException())
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
     }
 }

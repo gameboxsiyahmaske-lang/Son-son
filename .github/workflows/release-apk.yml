@@ -42,7 +42,20 @@ jobs:
 
       - name: Prepare raks-berber.apk asset
         run: |
-          cp app/build/outputs/apk/dist/app-dist.apk raks-berber.apk
+          BUILD_TOOLS_DIR="$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)"
+          "$BUILD_TOOLS_DIR/zipalign" -P 16 -f 4 app/build/outputs/apk/dist/app-dist.apk raks-berber.apk
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks "${KEYSTORE_PATH:-raks-production-upload.jks}" \
+            --ks-key-alias "${KEY_ALIAS:-raksupload}" \
+            --ks-pass "pass:${STORE_PASSWORD:-raksberber2026}" \
+            --key-pass "pass:${KEY_PASSWORD:-raksberber2026}" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            raks-berber.apk
+          rm -f raks-berber.apk.idsig
+          "$BUILD_TOOLS_DIR/zipalign" -c -P 16 4 raks-berber.apk
+          "$BUILD_TOOLS_DIR/apksigner" verify --min-sdk-version 21 --verbose --print-certs raks-berber.apk
           ls -lh raks-berber.apk
 
       - name: Publish Direct APK to Latest GitHub Release

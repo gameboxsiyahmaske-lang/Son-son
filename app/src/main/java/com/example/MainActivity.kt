@@ -80,6 +80,7 @@ import com.example.data.remote.RaksFirestoreRepository
 import com.example.reminder.ReminderBroadcastReceiver
 import com.example.reminder.ReminderScheduler
 import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.reauthenticateWithGoogle
 import com.example.ui.auth.signOutUser
 import com.example.ui.components.ManualBookingDialog
 import com.example.ui.components.RaksLuxuryBackground
@@ -329,8 +330,7 @@ private fun RaksApp(
     val reviewsUiState by viewModel.reviewsState.collectAsStateWithLifecycle()
     val reviewsList by viewModel.reviewsList.collectAsStateWithLifecycle()
     val isSubmittingReview by viewModel.isSubmittingReview.collectAsStateWithLifecycle()
-    val webAppUpdateInfo by viewModel.webAppUpdateInfo.collectAsStateWithLifecycle()
-    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
+    val isDeletingAccount by viewModel.isDeletingAccount.collectAsStateWithLifecycle()
 
     var showShopInfo by remember { mutableStateOf(false) }
     var showManualBookingDialog by remember { mutableStateOf(false) }
@@ -511,6 +511,15 @@ private fun RaksApp(
         runCatching { context.startActivity(googleIntent) }.onFailure {
             scope.launch {
                 snackbarHostState.showSnackbar("Google sayfası açılamadı.")
+            }
+        }
+    }
+
+    fun openPrivacyPolicy() {
+        val privacyIntent = Intent(Intent.ACTION_VIEW, Uri.parse(BarberCatalog.PRIVACY_POLICY_URL))
+        runCatching { context.startActivity(privacyIntent) }.onFailure {
+            scope.launch {
+                snackbarHostState.showSnackbar("Gizlilik politikası sayfası açılamadı.")
             }
         }
     }
@@ -768,8 +777,7 @@ private fun RaksApp(
                                         }
                                         openWhatsApp(msg)
                                     },
-                                    onOpenManualBooking = { showManualBookingDialog = true },
-                                    webAppUpdateInfo = webAppUpdateInfo
+                                    onOpenManualBooking = { showManualBookingDialog = true }
                                 )
                             }
 
@@ -919,6 +927,9 @@ private fun RaksApp(
                                     },
                                     onGoToDownload = {
                                         navController.navigate(RaksRoutes.DOWNLOAD)
+                                    },
+                                    onOpenPrivacyPolicy = {
+                                        openPrivacyPolicy()
                                     }
                                 )
                             }
@@ -937,6 +948,7 @@ private fun RaksApp(
                                     reviewCount = reviewsList.size,
                                     isAdmin = viewModel.isAdmin,
                                     userRole = userRole,
+                                    isDeletingAccount = isDeletingAccount,
                                     onNameChange = viewModel::updateCustomerName,
                                     onPhoneChange = viewModel::updateCustomerPhone,
                                     onSaveProfileInfo = viewModel::saveUserProfileInfo,
@@ -969,6 +981,44 @@ private fun RaksApp(
                                     onGoToDownload = {
                                         navController.navigate(RaksRoutes.DOWNLOAD)
                                     },
+                                    onOpenPrivacyPolicy = {
+                                        openPrivacyPolicy()
+                                    },
+                                    onDeleteAccountClick = {
+                                        fun finalizeAccountDeletion() {
+                                            signOutUser(
+                                                credentialManager = credentialManagerDelegate.value,
+                                                scope = scope,
+                                                onSignOutComplete = onSignedOut
+                                            )
+                                        }
+                                        viewModel.deleteCurrentAccount(
+                                            forceAfterReauth = false,
+                                            onDeleted = ::finalizeAccountDeletion,
+                                            onRequiresRecentLogin = {
+                                                reauthenticateWithGoogle(
+                                                    context = context,
+                                                    credentialManager = credentialManagerDelegate.value,
+                                                    onReauthSuccess = {
+                                                        viewModel.deleteCurrentAccount(
+                                                            forceAfterReauth = true,
+                                                            onDeleted = ::finalizeAccountDeletion,
+                                                            onRequiresRecentLogin = {
+                                                                viewModel.showMessage("Hesap silmek için lütfen çıkış yapıp tekrar giriş yapın.")
+                                                            }
+                                                        )
+                                                    },
+                                                    onReauthError = { msg ->
+                                                        viewModel.showMessage(msg)
+                                                    },
+                                                    scope = scope,
+                                                    onReauthCancelled = {
+                                                        viewModel.showMessage("Hesap silme işlemi güvenlik doğrulaması yapılmadığı için iptal edildi.")
+                                                    }
+                                                )
+                                            }
+                                        )
+                                    },
                                     onSignOutClick = {
                                         signOutUser(
                                             credentialManager = credentialManagerDelegate.value,
@@ -1000,10 +1050,7 @@ private fun RaksApp(
                                     shopSettings = shopSettings,
                                     onShowMessage = viewModel::showMessage,
                                     onBack = { navController.popBackStack() },
-                                    onOpenShopInfo = { showShopInfo = true },
-                                    webAppUpdateInfo = webAppUpdateInfo,
-                                    isCheckingUpdate = isCheckingUpdate,
-                                    onCheckWebAppUpdate = { viewModel.checkWebAppForUpdates(silent = false) }
+                                    onOpenShopInfo = { showShopInfo = true }
                                 )
                             }
 

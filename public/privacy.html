@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Gizlilik Politikası ve Hesap Silme — Raks Berber</title>
+  <meta name="theme-color" content="#090807" />
+  <link rel="icon" type="image/png" href="./assets/aistudio/file_00000000f9c08243921fb38050845ace_f4678afd.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #090807;
+      --card: #181510;
+      --card-alt: #211D16;
+      --border: #3D3220;
+      --gold: #D8A444;
+      --gold-bright: #F3CE7A;
+      --gold-soft: rgba(216, 164, 68, 0.12);
+      --text: #F8F4EC;
+      --text-muted: #B6AB99;
+      --danger: #F87171;
+      --danger-soft: rgba(239, 68, 68, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 24px 16px 56px;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .brand img {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      border: 1.5px solid var(--gold);
+    }
+    .brand-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      color: var(--gold-bright);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .hero-card {
+      background: linear-gradient(145deg, #211B11 0%, var(--card) 100%);
+      border: 1px solid var(--gold);
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .hero-card h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 28px;
+      color: var(--gold-bright);
+      margin-bottom: 8px;
+    }
+    .hero-meta {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .section-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 22px;
+      margin-bottom: 16px;
+    }
+    .section-card.deletion-card {
+      border-color: rgba(248, 113, 113, 0.55);
+      background: linear-gradient(145deg, rgba(239, 68, 68, 0.08) 0%, var(--card) 100%);
+    }
+    h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px;
+      color: var(--gold-bright);
+      margin-bottom: 10px;
+    }
+    .deletion-card h2 {
+      color: var(--danger);
+    }
+    p {
+      font-size: 14.5px;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    p:last-child { margin-bottom: 0; }
+    ul, ol {
+      padding-left: 20px;
+      margin-bottom: 10px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    li { margin-bottom: 6px; }
+    strong { color: var(--text); }
+    a { color: var(--gold-bright); }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--gold-soft);
+      border: 1px solid rgba(216, 164, 68, 0.35);
+      color: var(--gold-bright);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .contact-box {
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-bar">
+      <a href="./" class="brand">
+        <img src="./assets/aistudio/file_00000000f9c08243921fb38050845ace_f4678afd.png" alt="Raks Berber" />
+        <div>
+          <div class="brand-name">RAKS BERBER</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Gizlilik Politikası &amp; Veri Güvenliği</div>
+        </div>
+      </a>
+      <a href="./" class="back-link">← Uygulamaya Dön</a>
+    </div>
+
+    <div class="hero-card">
+      <span class="pill">Yürürlük Tarihi: 5 Aralık 2026</span>
+      <h1>Gizlilik Politikası</h1>
+      <p class="hero-meta">
+        Bu Gizlilik Politikası, <strong>Raks Berber</strong> mobil uygulaması (Android paket adı: <code>com.aistudio.applet.zzsjwu</code>) ve
+        <strong>son-son.raksberber.workers.dev</strong> web uygulaması kullanıcılarının kişisel verilerinin nasıl işlendiğini, saklandığını ve silinebileceğini açıklar.
+      </p>
+    </div>
+
+    <div class="section-card">
+      <h2>1. Veri Sorumlusu</h2>
+      <p>
+        <strong>İşletme Adı:</strong> Raks Berber<br />
+        <strong>Adres:</strong> Merkez Mah. Atatürk Cad. No: 24<br />
+        <strong>Telefon:</strong> +90 545 732 37 00<br />
+        <strong>E-posta:</strong> <a href="mailto:gameboxsiyahmaske@gmail.com">gameboxsiyahmaske@gmail.com</a>
+      </p>
+    </div>
+
+    <div class="section-card">
+      <h2>2. Toplanan Veriler ve Kullanım Amaçları</h2>
+      <p>Raks Berber uygulaması yalnızca randevu oluşturma ve salon hizmet yönetimi için gerekli asgari verileri toplar:</p>
+      <ul>
+        <li><strong>Kimlik ve Hesap Bilgileri (Google ile Giriş):</strong> Ad soyad, e-posta adresi ve benzersiz kullanıcı kimliği (UID). Hesap doğrulama, randevu eşleştirme ve müşteri/personel/yönetici yetki kontrolü için kullanılır.</li>
+        <li><strong>İletişim Bilgisi (İsteğe Bağlı):</strong> Profilinize veya randevu formuna eklediğiniz telefon numarası. Yalnızca randevu değişikliği veya hatırlatma durumunda salonun sizinle iletişime geçmesi için kullanılır.</li>
+        <li><strong>Randevu ve Sadakat Kayıtları:</strong> Seçilen hizmet, usta tercihi, tarih/saat, randevu notları, sadakat puanı ve ziyaret sayısı.</li>
+        <li><strong>Değerlendirme Yorumları:</strong> Uygulama içinden gönderdiğiniz puan ve yorumlar.</li>
+        <li><strong>Personel Fotoğrafları (Yalnızca Yetkili Kadro):</strong> Yönetici veya personel tarafından Android Photo Picker aracılığıyla seçilen profil fotoğrafları yalnızca kadro görünümünde gösterilir.</li>
+      </ul>
+    </div>
+
+    <div class="section-card">
+      <h2>3. Cihaz İzinleri</h2>
+      <ul>
+        <li><strong>İnternet Erişimi (INTERNET):</strong> Randevu takvimi ve kullanıcı profilinin Google Firebase altyapısı ile güvenli biçimde eşzamanlanması için gereklidir.</li>
+        <li><strong>Bildirimler (POST_NOTIFICATIONS - İsteğe Bağlı):</strong> Yalnızca sizin ayarladığınız randevu saati öncesi hatırlatıcılar ve randevu sonrası değerlendirme bildirimleri için cihaz içinde kullanılır.</li>
+        <li><strong>Medya Seçici (Photo Picker):</strong> Harici depolama okuma izni talep edilmeden yalnızca kullanıcının manuel seçtiği tek bir görsele erişilir.</li>
+      </ul>
+    </div>
+
+    <div class="section-card">
+      <h2>4. Veri Güvenliği ve Üçüncü Taraf Paylaşımı</h2>
+      <p>
+        Kişisel verileriniz <strong>hiçbir şekilde reklam ağlarına, veri aracılarına veya üçüncü taraf pazarlama şirketlerine satılmaz veya paylaşılmaz.</strong>
+      </p>
+      <ul>
+        <li>Tüm veriler Google Cloud / Firebase (Firebase Authentication ve Cloud Firestore) altyapısında aktarılırken TLS (HTTPS) ile şifrelenir.</li>
+        <li>Telefon numaranız ve kişisel profil verileriniz Firestore Güvenlik Kuralları ile korunur; yalnızca kendi hesabınız tarafından erişilebilir.</li>
+        <li>Uygulama içinde reklam SDK'sı veya kullanıcı takipçi (ad tracker) bulunmaz.</li>
+      </ul>
+    </div>
+
+    <div class="section-card deletion-card" id="account-deletion">
+      <h2>5. Hesap ve Kişisel Veri Silme (Account &amp; Data Deletion)</h2>
+      <p>
+        Raks Berber hesabınızı ve kişisel verilerinizi istediğiniz zaman tamamen silebilirsiniz:
+      </p>
+      <ol>
+        <li><strong>Uygulama İçinden Anında Silme:</strong> Raks Berber uygulamasında <strong>Profilim &rarr; Hesabımı ve Verilerimi Sil</strong> seçeneğine dokunun ve onaylayın.</li>
+        <li><strong>E-posta / Web Üzerinden Silme Talebi:</strong> Uygulamaya erişiminiz yoksa, kayıtlı Google e-posta adresinizden <a href="mailto:gameboxsiyahmaske@gmail.com?subject=Raks%20Berber%20Hesap%20Silme%20Talebi">gameboxsiyahmaske@gmail.com</a> adresine <em>"Raks Berber Hesap Silme Talebi"</em> konu başlığıyla e-posta gönderin. Talebiniz en geç 7 iş günü içinde işleme alınır.</li>
+      </ol>
+      <p><strong>Silinen Veriler:</strong> Kullanıcı profil kaydınız (ad soyad, telefon, sadakat puanı, favori usta tercihi), cihaz içi hatırlatıcılarınız, yazdığınız yorumlar ve Firebase Authentication kimlik hesabınız kalıcı olarak silinir; aktif gelecek randevularınız iptal edilir.</p>
+      <p style="color: var(--text-muted); font-size: 13.5px;">
+        <em>Not:</em> İptal edilen veya tamamlanan geçmiş salon randevu saatleri, berber takvim tutarlılığı amacıyla anonimleştirilmiş/iptal durumunda tutulabilir; kişisel profil ve kimlik bağınız kaldırılır.
+      </p>
+    </div>
+
+    <div class="section-card">
+      <h2>6. Çocukların Gizliliği</h2>
+      <p>
+        Raks Berber uygulaması 13 yaşın altındaki çocuklara yönelik değildir ve bilerek 13 yaş altı bireylerden kişisel veri toplamaz.
+      </p>
+    </div>
+
+    <div class="section-card">
+      <h2>7. İletişim</h2>
+      <p>Bu gizlilik politikası veya verileriniz hakkında sorularınız için bizimle iletişime geçebilirsiniz:</p>
+      <div class="contact-box">
+        <strong>Raks Berber</strong><br />
+        E-posta: <a href="mailto:gameboxsiyahmaske@gmail.com">gameboxsiyahmaske@gmail.com</a><br />
+        Telefon: <a href="tel:+905457323700">+90 545 732 37 00</a><br />
+        Adres: Merkez Mah. Atatürk Cad. No: 24
+      </div>
+    </div>
+  </div>
+</body>
+</html>

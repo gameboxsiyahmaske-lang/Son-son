@@ -34,36 +34,71 @@ const server = http.createServer((req, res) => {
   fs.stat(filePath, (err, stats) => {
     if (err || !stats.isFile()) {
       const indexFilePath = path.join(publicDir, 'index.html');
-      fs.readFile(indexFilePath, (err2, data2) => {
-        if (err2) {
+      fs.stat(indexFilePath, (statErr, indexStats) => {
+        if (statErr || !indexStats.isFile()) {
           res.writeHead(404, { 'Content-Type': 'text/plain' });
           res.end('Not Found');
           return;
         }
-        res.writeHead(200, { 'Content-Type': 'text/html' });
-        res.end(data2);
+        res.writeHead(200, {
+          'Content-Type': 'text/html',
+          'Content-Length': indexStats.size
+        });
+        if (req.method === 'HEAD') {
+          res.end();
+          return;
+        }
+        fs.createReadStream(indexFilePath).pipe(res);
       });
       return;
     }
 
-    fs.readFile(filePath, (err, data) => {
-      if (err) {
-        res.writeHead(500, { 'Content-Type': 'text/plain' });
-        res.end('Server Error');
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const headers = {
+      'Content-Type': contentType,
+      'Accept-Ranges': 'bytes',
+      'X-Content-Type-Options': 'nosniff'
+    };
+    if (ext === '.apk') {
+      headers['Content-Disposition'] = 'attachment; filename="raks-berber.apk"';
+      headers['Cache-Control'] = 'no-cache, no-store, no-transform';
+    }
+
+    const rangeHeader = req.headers.range;
+    if (rangeHeader && /^bytes=\d*-\d*$/.test(rangeHeader)) {
+      const [startStr, endStr] = rangeHeader.replace(/^bytes=/, '').split('-');
+      let start = startStr ? parseInt(startStr, 10) : 0;
+      let end = endStr ? parseInt(endStr, 10) : stats.size - 1;
+      if (!startStr && endStr) {
+        const suffixLen = parseInt(endStr, 10);
+        start = Math.max(0, stats.size - suffixLen);
+        end = stats.size - 1;
+      }
+      if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= stats.size) {
+        res.writeHead(416, { 'Content-Range': `bytes */${stats.size}` });
+        res.end();
         return;
       }
-
-      const ext = path.extname(filePath).toLowerCase();
-      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-      const headers = { 'Content-Type': contentType };
-      if (ext === '.apk') {
-        headers['Content-Disposition'] = 'attachment; filename="raks-berber.apk"';
-        headers['Cache-Control'] = 'no-cache';
+      end = Math.min(end, stats.size - 1);
+      headers['Content-Range'] = `bytes ${start}-${end}/${stats.size}`;
+      headers['Content-Length'] = end - start + 1;
+      res.writeHead(206, headers);
+      if (req.method === 'HEAD') {
+        res.end();
+        return;
       }
+      fs.createReadStream(filePath, { start, end }).pipe(res);
+      return;
+    }
 
-      res.writeHead(200, headers);
-      res.end(data);
-    });
+    headers['Content-Length'] = stats.size;
+    res.writeHead(200, headers);
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    fs.createReadStream(filePath).pipe(res);
   });
 });
 

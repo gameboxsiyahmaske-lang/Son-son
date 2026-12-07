@@ -28,12 +28,16 @@ import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.RateReview
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +45,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +81,7 @@ fun ProfileScreen(
     reviewCount: Int,
     isAdmin: Boolean,
     userRole: UserRole = UserRole.CUSTOMER,
+    isDeletingAccount: Boolean = false,
     onNameChange: (String) -> Unit,
     onPhoneChange: (String) -> Unit,
     onSaveProfileInfo: () -> Unit = {},
@@ -88,11 +94,70 @@ fun ProfileScreen(
     onCallShop: () -> Unit,
     onWhatsAppShop: () -> Unit,
     onGoToDownload: () -> Unit,
+    onOpenPrivacyPolicy: () -> Unit = {},
+    onDeleteAccountClick: () -> Unit = {},
     onSignOutClick: () -> Unit
 ) {
     val palette = RaksDesign.palette
     var showEditInfo by remember { mutableStateOf(false) }
     var showContactCard by remember { mutableStateOf(false) }
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
+
+    if (showDeleteAccountDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!isDeletingAccount) showDeleteAccountDialog = false },
+            containerColor = palette.card,
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.DeleteForever,
+                    contentDescription = null,
+                    tint = palette.danger,
+                    modifier = Modifier.size(30.dp)
+                )
+            },
+            title = {
+                Text(
+                    text = "Hesabımı ve Verilerimi Sil",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "Profil bilgileriniz (ad soyad, telefon), sadakat puanlarınız, yorumlarınız ve Google kimlik kaydınız kalıcı olarak silinecek; gelecekteki aktif randevularınız iptal edilecektir. Bu işlem geri alınamaz.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !isDeletingAccount,
+                    onClick = {
+                        showDeleteAccountDialog = false
+                        onDeleteAccountClick()
+                    },
+                    modifier = Modifier.testTag("confirm_delete_account_button")
+                ) {
+                    Text(
+                        text = if (isDeletingAccount) "Siliniyor..." else "Evet, Kalıcı Olarak Sil",
+                        color = palette.danger,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isDeletingAccount,
+                    onClick = { showDeleteAccountDialog = false }
+                ) {
+                    Text(
+                        text = "Vazgeç",
+                        color = palette.textSecondary
+                    )
+                }
+            }
+        )
+    }
 
     val roleTitle = when (userRole) {
         UserRole.ADMIN -> "👑 Yönetici Hesabı · Tam Yetkili"
@@ -320,8 +385,8 @@ fun ProfileScreen(
 
             ProfileMenuRow(
                 icon = Icons.Outlined.QrCode2,
-                title = "Uygulama İndir (APK & iOS QR)",
-                subtitle = "Tüm telefonlar için gerçek QR ve indirme sayfası",
+                title = "Uygulamayı Paylaş (Web & iOS QR)",
+                subtitle = "Müşterileriniz için Web App, iOS ve Google Play QR",
                 onClick = onGoToDownload,
                 testTag = "profile_download_qr"
             )
@@ -344,12 +409,54 @@ fun ProfileScreen(
             HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
 
             ProfileMenuRow(
+                icon = Icons.Outlined.Shield,
+                title = "Gizlilik Politikası",
+                subtitle = "Veri güvenliği ve hesap silme politikası",
+                onClick = onOpenPrivacyPolicy,
+                testTag = "profile_privacy_policy"
+            )
+            HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
+
+            ProfileMenuRow(
                 icon = Icons.AutoMirrored.Outlined.Logout,
                 title = "Çıkış Yap",
                 tintDanger = true,
                 onClick = onSignOutClick,
                 testTag = "sign_out_button"
             )
+            HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
+
+            ProfileMenuRow(
+                icon = Icons.Outlined.DeleteForever,
+                title = if (isDeletingAccount) "Hesap Siliniyor..." else "Hesabımı ve Verilerimi Sil",
+                subtitle = "Profil, yorum ve kimlik kaydını kalıcı sil",
+                tintDanger = true,
+                onClick = {
+                    if (!isDeletingAccount) {
+                        showDeleteAccountDialog = true
+                    }
+                },
+                testTag = "profile_delete_account_button"
+            )
+        }
+
+        if (isDeletingAccount) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = 4.dp)
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    color = palette.danger,
+                    strokeWidth = 2.dp
+                )
+                Text(
+                    text = "Hesabınız ve verileriniz siliniyor...",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.danger
+                )
+            }
         }
 
         AnimatedVisibility(visible = showContactCard) {

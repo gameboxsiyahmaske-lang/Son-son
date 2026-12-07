@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -66,7 +67,8 @@ fun AboutScreen(
     onOpenShopInfo: () -> Unit,
     onCallShop: () -> Unit,
     onWhatsAppShop: () -> Unit,
-    onGoToDownload: () -> Unit = {}
+    onGoToDownload: () -> Unit = {},
+    onOpenPrivacyPolicy: () -> Unit = {}
 ) {
     val palette = RaksDesign.palette
     val context = LocalContext.current
@@ -273,6 +275,50 @@ fun AboutScreen(
                     ) {
                         Text(
                             text = "QR Aç >",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.accentBright,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
+            // Privacy Policy Card
+            RaksCard(
+                contentPadding = PaddingValues(14.dp),
+                modifier = Modifier
+                    .clickable(onClick = onOpenPrivacyPolicy)
+                    .testTag("about_privacy_policy_button")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Shield,
+                        contentDescription = "Gizlilik Politikası",
+                        tint = palette.accentBright,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Gizlilik Politikası & Hesap Silme",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            text = "Kişisel verilerinizin korunması ve veri silme haklarınız",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = palette.accentSoft
+                    ) {
+                        Text(
+                            text = "Görüntüle >",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.accentBright,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)

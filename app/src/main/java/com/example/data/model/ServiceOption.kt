@@ -91,9 +91,14 @@ object BarberCatalog {
     const val SHOP_WHATSAPP_DIGITS = "905457323700"
     const val GOOGLE_REVIEW_URL = "https://share.google/rGoFyVa5z8Xfqah2l"
     const val WEB_APP_URL = "https://son-son.raksberber.workers.dev"
+    const val PRIVACY_POLICY_URL = "https://son-son.raksberber.workers.dev/privacy.html"
+    const val ACCOUNT_DELETION_URL = "https://son-son.raksberber.workers.dev/privacy.html#account-deletion"
     const val VERSION_MANIFEST_URL = "https://son-son.raksberber.workers.dev/version.json"
     const val APK_DOWNLOAD_URL = "https://son-son.raksberber.workers.dev/raks-berber.apk"
     const val IOS_PWA_URL = "https://son-son.raksberber.workers.dev?ios=1"
+
+    fun playStoreUrl(packageName: String): String =
+        "https://play.google.com/store/apps/details?id=$packageName"
 
     fun resolveDirectApkUrl(raw: String?): String {
         val trimmed = raw?.trim().orEmpty()
